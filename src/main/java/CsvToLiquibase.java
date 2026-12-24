@@ -11,12 +11,13 @@ import java.util.Scanner;
 public class CsvToLiquibase {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
-    private static final Path CHANGELOGS_DIR = Path.of("./output/changelogs");
     private static final TypeMapper TYPE_MAPPER = new TypeMapper();
 
     public static void main(String[] args) throws IOException {
+        Path inputDirectory = Path.of(AppOptions.readSetting("input_directory"));
+        Path outputDirectory = Path.of(AppOptions.readSetting("output_directory"));
         if (AppOptions.readCleanChangelogsOutput()) {
-            cleanDirectory(CHANGELOGS_DIR);
+            cleanDirectory(outputDirectory);
         }
         OutputMode outputMode = AppOptions.readOutputMode();
         System.out.println("Changelog: " + outputMode);
@@ -27,7 +28,7 @@ public class CsvToLiquibase {
         }
         System.out.printf("Task name is %s\n", taskName);
 
-        List<String> csvFiles = findCsvFiles();
+        List<String> csvFiles = findCsvFiles(inputDirectory);
         if (csvFiles.isEmpty()) {
             System.out.println("please enter valid csv file name");
             System.exit(1);
@@ -50,19 +51,19 @@ public class CsvToLiquibase {
             changesets.add(buildChangeset(csvFile, taskName));
         }
 
-        Files.createDirectories(CHANGELOGS_DIR);
+        Files.createDirectories(outputDirectory);
         if (outputMode == OutputMode.ONE_FILE) {
             StringBuilder body = new StringBuilder();
             for (GeneratedChangeset cs : changesets) {
                 body.append(cs.xml()).append('\n');
             }
             String xml = Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", body.toString());
-            Path out = CHANGELOGS_DIR.resolve("changelog.xml");
+            Path out = outputDirectory.resolve("changelog.xml");
             Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
             System.out.println("Создан " + out);
         } else {
             for (GeneratedChangeset cs : changesets) {
-                Path out = CHANGELOGS_DIR.resolve("%s_%s.xml".formatted(cs.table(), cs.number()));
+                Path out = outputDirectory.resolve("%s_%s.xml".formatted(cs.table(), cs.number()));
                 Files.writeString(out, cs.xml(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
                 System.out.println("Создан " + out);
             }
@@ -130,10 +131,10 @@ public class CsvToLiquibase {
     }
 
     /**
-     * Ищет файлы с расширением .csv в корне проекта.
+     * Ищет файлы с расширением .csv
      */
-    static List<String> findCsvFiles() throws IOException {
-        try (var stream = Files.list(Path.of("."))) {
+    static List<String> findCsvFiles(Path directory) throws IOException {
+        try (var stream = Files.list(directory)) {
             return stream
                     .filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv"))

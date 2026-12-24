@@ -2,3 +2,5 @@ output_mode: ONE_FILE
 clean_changelogs_output: true
 task_name: GROUPRECEPTI-2
 generate_multiplle_files: true
+input_directory: /input/csv
+output_directory: /output/changelogs
