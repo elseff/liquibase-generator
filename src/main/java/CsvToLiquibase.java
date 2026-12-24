@@ -11,17 +11,16 @@ import java.util.Scanner;
 public class CsvToLiquibase {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
-    private static final Path CONFIG_FILE = Path.of("src/main/resources/application.yaml");
     private static final Path CHANGELOGS_DIR = Path.of("./output/changelogs");
     private static final TypeMapper TYPE_MAPPER = new TypeMapper();
 
     public static void main(String[] args) throws IOException {
-        if (readCleanChangelogsOutput()) {
+        if (AppOptions.readCleanChangelogsOutput()) {
             cleanDirectory(CHANGELOGS_DIR);
         }
-        OutputMode outputMode = readOutputMode();
+        OutputMode outputMode = AppOptions.readOutputMode();
         System.out.println("Changelog: " + outputMode);
-        String taskName = readTaskName();
+        String taskName = AppOptions.readTaskName();
         if (taskName == null || taskName.isEmpty()) {
             System.out.println("please enter valid task name");
             System.exit(1);
@@ -35,7 +34,7 @@ public class CsvToLiquibase {
         }
 
         List<String> selectedFiles;
-        if (readGenerateMultipleFiles()) {
+        if (AppOptions.readGenerateMultipleFiles()) {
             selectedFiles = csvFiles;
         } else {
             String csvFile = selectCsvFile(csvFiles);
@@ -110,63 +109,6 @@ public class CsvToLiquibase {
                 .replace("{table}", escape(table));
 
         return new GeneratedChangeset(table, number, changeset);
-    }
-
-    /**
-     * Читает настройку output_mode из YAML-конфигурации.
-     */
-    static OutputMode readOutputMode() throws IOException {
-        String value = readSetting("output_mode");
-        if (value == null || value.isEmpty()) {
-            return OutputMode.SEPARATE_FILES;
-        }
-        try {
-            return OutputMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Неизвестное значение changelog_output: " + value);
-        }
-    }
-
-    /**
-     * Читает boolean-настройку clean_changelogs_output из YAML-конфигурации.
-     */
-    static boolean readCleanChangelogsOutput() throws IOException {
-        return readBooleanSetting("clean_changelogs_output");
-    }
-
-    /**
-     * Читает строковую настройку task_name из YAML-конфигурации.
-     */
-    static String readTaskName() throws IOException {
-        return readSetting("task_name");
-    }
-
-    /**
-     * Читает boolean-настройку generate_multiplle_files из YAML-конфигурации.
-     */
-    static boolean readGenerateMultipleFiles() throws IOException {
-        return readBooleanSetting("generate_multiplle_files");
-    }
-
-    static boolean readBooleanSetting(String key) throws IOException {
-        return Boolean.parseBoolean(readSetting(key));
-    }
-
-    static String readSetting(String key) throws IOException {
-        String prefix = key + ":";
-        for (String line : Files.readAllLines(CONFIG_FILE, StandardCharsets.UTF_8)) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith(prefix)) {
-                String value = trimmed.substring(prefix.length()).trim();
-                if (value.length() >= 2
-                        && ((value.startsWith("\"") && value.endsWith("\""))
-                        || (value.startsWith("'") && value.endsWith("'")))) {
-                    value = value.substring(1, value.length() - 1);
-                }
-                return value;
-            }
-        }
-        return null;
     }
 
     /**
