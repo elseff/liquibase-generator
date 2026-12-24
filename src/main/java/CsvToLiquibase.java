@@ -57,9 +57,9 @@ public class CsvToLiquibase {
 
         String changeset = Templates.CREATE_TABLE_XML_TEMPLATE
                 .replace("{taskName}", escape(taskName))
-                .replace("{table}", escape(table))
                 .replace("{number}", number)
-                .replace("{columns}", columns);
+                .replace("{columns}", columns)
+                .replace("{table}", escape(table));
         String xml = changelogOutput ?
                 Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", changeset)
                 : changeset;
