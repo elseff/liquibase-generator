@@ -10,33 +10,6 @@ import java.util.Locale;
 public class CsvToLiquibase {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
-    public static final String CREATE_TABLE_XML_TEMPLATE = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <databaseChangeLog
-                    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
-                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
-            
-                <!-- {table} -->
-                <changeSet id="{taskName}.{number}" author="ktelabs">
-                    <validCheckSum>1:any</validCheckSum>
-            
-                    <preConditions onFail="MARK_RAN">
-                        <not>
-                            <tableExists tableName="{table}"/>
-                        </not>
-                    </preConditions>
-            
-                    <createTable tableName="{table}">
-            {columns}
-                    </createTable>
-            
-                    <rollback>
-                        <dropTable tableName="{table}"/>
-                    </rollback>
-                </changeSet>
-            </databaseChangeLog>
-            """;
 
     public static void main(String[] args) throws IOException {
         String csvFile = findCsvFile();
@@ -72,19 +45,18 @@ public class CsvToLiquibase {
         for (List<String> row : rows.subList(1, rows.size())) {
             if (row.size() < 3) throw new IllegalArgumentException("Мало полей в строке: " + row);
             String name = row.get(0);
-            //if (name.equalsIgnoreCase("id")) continue; // id уже есть в шаблоне
-            boolean isId = name.equalsIgnoreCase("id") || name.equalsIgnoreCase("global_id");
-            columns.append(column(name, row.get(1), row.get(2), isId));
+            boolean isIdentifier = name.equalsIgnoreCase("id") || name.equalsIgnoreCase("global_id");
+            columns.append(column(name, row.get(1), row.get(2), isIdentifier));
         }
 
-        String xml = CREATE_TABLE_XML_TEMPLATE
+        String xml = Templates.CREATE_TABLE_XML_TEMPLATE
                 .replace("{taskName}", escape(taskName))
                 .replace("{table}", escape(table))
                 .replace("{number}", number)
                 .replace("{columns}", columns);
 
         Files.createDirectories(dir);
-        Path out = dir.resolve(table + ".xml");
+        Path out = dir.resolve("%s_%s.xml".formatted(table, number));
         Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
         System.out.println("Создан " + out);
     }
@@ -113,7 +85,7 @@ public class CsvToLiquibase {
         return String.format("%02d", number);
     }
 
-    static String column(String name, String csvType, String notNull, boolean isId) {
+    static String column(String name, String csvType, String notNull, boolean isIdentifier) {
         String type = csvType.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
         String base = type;
         String mapped;
@@ -143,7 +115,7 @@ public class CsvToLiquibase {
                 .append("\" type=\"${").append(mapped).append("}\"");
         if (notNull.equalsIgnoreCase("true")) {
             sb.append(">\n").append(pad);
-            if (isId) {
+            if (isIdentifier) {
                 sb.append("    <constraints nullable=\"false\" primaryKey=\"true\" primaryKeyName=\"pk_{table}\"/>\n");
             } else {
                 sb.append("    <constraints nullable=\"false\"/>\n");
