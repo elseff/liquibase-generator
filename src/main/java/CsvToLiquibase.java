@@ -12,8 +12,12 @@ public class CsvToLiquibase {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
     private static final Path CONFIG_FILE = Path.of("src/main/resources/application.yaml");
+    private static final Path CHANGELOGS_DIR = Path.of("./output/changelogs");
 
     public static void main(String[] args) throws IOException {
+        if (readCleanChangelogsOutput()) {
+            cleanDirectory(CHANGELOGS_DIR);
+        }
         boolean changelogOutput = readChangelogOutput();
         System.out.println("Changelog: " + changelogOutput);
         String csvFile = findCsvFile();
@@ -37,7 +41,7 @@ public class CsvToLiquibase {
         System.out.printf("table name is %s\n", table);
         String number = nextChangesetNumber(COUNTER_FILE);
         System.out.printf("changeset number is %s\n", number);
-        Path dir = Path.of("./output/changelogs");
+        Path dir = CHANGELOGS_DIR;
 
         String text = Files.readString(Path.of(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
         List<List<String>> rows = parse(text);
@@ -72,14 +76,44 @@ public class CsvToLiquibase {
      * Читает boolean-настройку changelog_output из YAML-конфигурации.
      */
     static boolean readChangelogOutput() throws IOException {
+        return readBooleanSetting("changelog_output");
+    }
+
+    /**
+     * Читает boolean-настройку clean_changelogs_output из YAML-конфигурации.
+     */
+    static boolean readCleanChangelogsOutput() throws IOException {
+        return readBooleanSetting("clean_changelogs_output");
+    }
+
+    static boolean readBooleanSetting(String key) throws IOException {
+        String prefix = key + ":";
         for (String line : Files.readAllLines(CONFIG_FILE, StandardCharsets.UTF_8)) {
             String trimmed = line.trim();
-            if (trimmed.startsWith("changelog_output:")) {
-                String value = trimmed.substring("changelog_output:".length()).trim();
+            if (trimmed.startsWith(prefix)) {
+                String value = trimmed.substring(prefix.length()).trim();
                 return Boolean.parseBoolean(value);
             }
         }
         return false;
+    }
+
+    /**
+     * Удаляет всё содержимое директории, если она существует.
+     */
+    static void cleanDirectory(Path dir) throws IOException {
+        if (!Files.exists(dir)) {
+            return;
+        }
+        try (var stream = Files.walk(dir)) {
+            List<Path> paths = stream.sorted((a, b) -> b.compareTo(a)).toList();
+            for (Path path : paths) {
+                if (!path.equals(dir)) {
+                    Files.deleteIfExists(path);
+                }
+            }
+        }
+        System.out.println("Директория очищена: " + dir);
     }
 
     /**
