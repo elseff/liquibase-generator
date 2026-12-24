@@ -36,7 +36,7 @@ public class CsvToLiquibase {
         System.out.printf("table name is %s\n", table);
         String number = nextChangesetNumber(COUNTER_FILE);
         System.out.printf("changeset number is %s\n", number);
-        Path dir = Path.of(args.length > 3 ? args[3] : ".");
+        Path dir = Path.of("./output/changelogs");
 
         String text = Files.readString(Path.of(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
         List<List<String>> rows = parse(text);
