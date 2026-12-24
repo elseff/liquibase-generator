@@ -6,6 +6,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Scanner;
 
 public class CsvToLiquibase {
 
@@ -82,16 +83,46 @@ public class CsvToLiquibase {
     }
 
     /**
-     * Ищет первый файл с расширением .csv в корне проекта.
+     * Ищет файлы с расширением .csv в корне проекта.
+     * Если файлов несколько, выводит их списком и предлагает выбрать по номеру.
      */
     static String findCsvFile() throws IOException {
+        List<String> csvFiles;
         try (var stream = Files.list(Path.of("."))) {
-            return stream
+            csvFiles = stream
                     .filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv"))
                     .map(p -> p.getFileName().toString())
-                    .findFirst()
-                    .orElse(null);
+                    .sorted()
+                    .toList();
+        }
+        if (csvFiles.isEmpty()) {
+            return null;
+        }
+        if (csvFiles.size() == 1) {
+            return csvFiles.get(0);
+        }
+
+        System.out.println("Найдено несколько CSV файлов:");
+        for (int i = 0; i < csvFiles.size(); i++) {
+            System.out.printf("%d. %s%n", i + 1, csvFiles.get(i));
+        }
+
+        Scanner scanner = new Scanner(System.in);
+        while (true) {
+            System.out.print("Введите номер файла: ");
+            if (!scanner.hasNext()) {
+                return null;
+            }
+            String input = scanner.next();
+            try {
+                int choice = Integer.parseInt(input);
+                if (choice >= 1 && choice <= csvFiles.size()) {
+                    return csvFiles.get(choice - 1);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+            System.out.println("Некорректный номер, попробуйте снова");
         }
     }
 
