@@ -14,28 +14,30 @@ public class CsvToLiquibase {
     private static final TypeMapper TYPE_MAPPER = new TypeMapper();
 
     public static void main(String[] args) throws IOException {
-        Path inputDirectory = Path.of(AppOptions.readSetting("input_directory"));
-        Path outputDirectory = Path.of(AppOptions.readSetting("output_directory"));
-        if (AppOptions.readCleanChangelogsOutput()) {
+
+        String inputDirectoryOption = AppOptions.readOption("input_directory");
+        exitOnFail(inputDirectoryOption == null || inputDirectoryOption.isEmpty(), "please enter valid input directory");
+        String outputDirectoryOption = AppOptions.readOption("output_directory");
+        exitOnFail(outputDirectoryOption == null || outputDirectoryOption.isEmpty(), "please enter valid output directory");
+        Path inputDirectory = Path.of(inputDirectoryOption);
+        Path outputDirectory = Path.of(outputDirectoryOption);
+
+        if (AppOptions.isCleanOutputDirectory()) {
             cleanDirectory(outputDirectory);
         }
-        OutputMode outputMode = AppOptions.readOutputMode();
-        System.out.println("Changelog: " + outputMode);
-        String taskName = AppOptions.readTaskName();
-        if (taskName == null || taskName.isEmpty()) {
-            System.out.println("please enter valid task name");
-            System.exit(1);
-        }
-        System.out.printf("Task name is %s\n", taskName);
+        OutputMode outputMode = AppOptions.getOutputMode();
+        exitOnFail(outputMode == null, "please enter valid output mode");
+        String taskName = AppOptions.getTaskName();
+        exitOnFail(taskName == null || taskName.isEmpty(), "please enter valid task name");
 
         List<String> csvFiles = findCsvFiles(inputDirectory);
         if (csvFiles.isEmpty()) {
-            System.out.println("please enter valid csv file name");
-            System.exit(1);
+            System.out.println("there is no files to process");
+            return;
         }
 
         List<String> selectedFiles;
-        if (AppOptions.readGenerateMultipleFiles()) {
+        if (AppOptions.isGenerateMultipleFiles()) {
             selectedFiles = csvFiles;
         } else {
             String csvFile = selectCsvFile(csvFiles);
@@ -189,7 +191,7 @@ public class CsvToLiquibase {
         TypeMapper.MappedType mapped = TYPE_MAPPER.map(csvType);
 
         StringBuilder sb = new StringBuilder();
-        String pad = " ".repeat(12);
+        String pad = Templates.pad12;
         if (mapped.comment() != null) {
             sb.append(pad).append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", mapped.comment()));
         }
@@ -198,9 +200,9 @@ public class CsvToLiquibase {
         if (notNull.equalsIgnoreCase("true")) {
             sb.append(">\n").append(pad);
             if (isIdentifier) {
-                sb.append("    <constraints nullable=\"false\" primaryKey=\"true\" primaryKeyName=\"pk_{table}\"/>\n");
+                sb.append(Templates.pad4).append("<constraints nullable=\"false\" primaryKey=\"true\" primaryKeyName=\"pk_{table}\"/>\n");
             } else {
-                sb.append("    <constraints nullable=\"false\"/>\n");
+                sb.append(Templates.pad4).append("<constraints nullable=\"false\"/>\n");
             }
             sb.append(pad).append("</column>\n");
         } else {
@@ -241,5 +243,12 @@ public class CsvToLiquibase {
 
     static String escape(String v) {
         return v.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;");
+    }
+
+    private static void exitOnFail(boolean condition, String message) {
+        if (condition) {
+            System.err.println(message);
+            System.exit(1);
+        }
     }
 }

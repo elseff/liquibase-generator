@@ -20,10 +20,10 @@ public final class Templates {
                         <tableExists tableName="{table}"/>
                     </not>
                 </preConditions>
-        
+            
                 <createTable tableName="{table}">
             {columns}                    </createTable>
-        
+            
                 <rollback>
                     <dropTable tableName="{table}"/>
                 </rollback>
@@ -33,4 +33,8 @@ public final class Templates {
     public static final String FIXME_COMMENT_XML_TEMPLATE = """
             <!-- FIXME {comment} -->
             """;
+
+    public static final String pad4 = " ".repeat(4);
+    public static final String pad8 = " ".repeat(8);
+    public static final String pad12 = " ".repeat(12);
 }

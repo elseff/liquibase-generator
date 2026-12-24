@@ -20,44 +20,44 @@ public final class AppOptions {
     /**
      * Читает настройку output_mode из YAML-конфигурации.
      */
-    public static OutputMode readOutputMode() throws IOException {
-        String value = readSetting("output_mode");
+    public static OutputMode getOutputMode() throws IOException {
+        String value = readOption("output_mode");
         if (value == null || value.isEmpty()) {
-            return OutputMode.SEPARATE_FILES;
+            return OutputMode.ONE_FILE;
         }
         try {
             return OutputMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Неизвестное значение changelog_output: " + value);
+           return null;
         }
     }
 
     /**
-     * Читает boolean-настройку clean_changelogs_output из YAML-конфигурации.
+     * Читает boolean-настройку clean_output_directory из YAML-конфигурации.
      */
-    public static boolean readCleanChangelogsOutput() throws IOException {
-        return readBooleanSetting("clean_changelogs_output");
+    public static boolean isCleanOutputDirectory() throws IOException {
+        return readOptionBool("clean_output_directory");
     }
 
     /**
      * Читает строковую настройку task_name из YAML-конфигурации.
      */
-    public static String readTaskName() throws IOException {
-        return readSetting("task_name");
+    public static String getTaskName() throws IOException {
+        return readOption("task_name");
     }
 
     /**
      * Читает boolean-настройку generate_multiplle_files из YAML-конфигурации.
      */
-    public static boolean readGenerateMultipleFiles() throws IOException {
-        return readBooleanSetting("generate_multiplle_files");
+    public static boolean isGenerateMultipleFiles() throws IOException {
+        return readOptionBool("generate_multiplle_files");
     }
 
-    public static boolean readBooleanSetting(String key) throws IOException {
-        return Boolean.parseBoolean(readSetting(key));
+    public static boolean readOptionBool(String key) throws IOException {
+        return Boolean.parseBoolean(readOption(key));
     }
 
-    public static String readSetting(String key) throws IOException {
+    public static String readOption(String key) throws IOException {
         String prefix = key + ":";
         for (String line : Files.readAllLines(CONFIG_FILE, StandardCharsets.UTF_8)) {
             String trimmed = line.trim();
