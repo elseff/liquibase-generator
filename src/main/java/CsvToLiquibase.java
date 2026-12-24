@@ -15,6 +15,14 @@ public class CsvToLiquibase {
             System.out.println("please enter valid csv file name");
             System.exit(1);
         }
+        //System.out.println("Enter the task name");
+//        String taskName = scanner.next();
+        String taskName = "GROUPRECEPTI-2";
+        if (taskName == null || taskName.isEmpty()) {
+            System.out.println("please enter valid task name");
+            System.exit(1);
+        }
+        System.out.printf("Task name is %s\n", taskName);
         String table = csvFile.split("\\.")[0];
         if (table == null || table.isEmpty()) {
             System.err.println("Please enter a valid table name");
@@ -47,7 +55,7 @@ public class CsvToLiquibase {
                         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
 
                     <!-- {table} -->
-                    <changeSet id="GROUPRECEPTI-2.{number}" author="ktelabs">
+                    <changeSet id="{taskName}.{number}" author="ktelabs">
                         <validCheckSum>1:any</validCheckSum>
 
                         <preConditions onFail="MARK_RAN">
@@ -68,6 +76,7 @@ public class CsvToLiquibase {
                     </changeSet>
                 </databaseChangeLog>
                 """
+                .replace("{taskName}", escape(taskName))
                 .replace("{table}", escape(table))
                 .replace("{number}", number)
                 .replace("{columns}", columns);
