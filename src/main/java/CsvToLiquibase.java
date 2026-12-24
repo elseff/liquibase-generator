@@ -48,7 +48,7 @@ public class CsvToLiquibase {
 
         List<GeneratedChangeset> changesets = new ArrayList<>();
         for (String csvFile : selectedFiles) {
-            changesets.add(buildChangeset(csvFile, taskName));
+            changesets.add(buildChangeset(inputDirectory, csvFile, taskName));
         }
 
         Files.createDirectories(outputDirectory);
@@ -57,7 +57,7 @@ public class CsvToLiquibase {
             for (GeneratedChangeset cs : changesets) {
                 body.append(cs.xml()).append('\n');
             }
-            String xml = Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", body.toString());
+            String xml = Templates.CHANGELOG_XML_TEMPLATE.replace("{changesets}", body.toString());
             Path out = outputDirectory.resolve("changelog.xml");
             Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
             System.out.println("Создан " + out);
@@ -79,7 +79,7 @@ public class CsvToLiquibase {
     /**
      * Генерирует changeset для одного CSV-файла.
      */
-    static GeneratedChangeset buildChangeset(String csvFile, String taskName) throws IOException {
+    static GeneratedChangeset buildChangeset(Path directory, String csvFile, String taskName) throws IOException {
         String table = csvFile.split("\\.")[0];
         if (table == null || table.isEmpty()) {
             System.err.println("Please enter a valid table name");
@@ -89,7 +89,7 @@ public class CsvToLiquibase {
         String number = nextChangesetNumber(COUNTER_FILE);
         System.out.printf("changeset number is %s\n", number);
 
-        String text = Files.readString(Path.of(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
+        String text = Files.readString(directory.resolve(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
         List<List<String>> rows = parse(text);
         if (rows.isEmpty() || rows.get(0).size() < 3 || !rows.get(0).get(2).equalsIgnoreCase("NOT NULL")) {
             throw new IllegalArgumentException("Ожидается заголовок: Атрибут;DATATYPE;NOT NULL;...");
@@ -191,7 +191,7 @@ public class CsvToLiquibase {
         StringBuilder sb = new StringBuilder();
         String pad = " ".repeat(12);
         if (mapped.comment() != null) {
-            sb.append(pad).append("<!-- FIXME: ").append(mapped.comment().replace("--", "- -")).append(" -->\n");
+            sb.append(pad).append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", mapped.comment()));
         }
         sb.append(pad).append("<column name=\"").append(escape(name))
                 .append("\" type=\"${").append(mapped.placeholder()).append("}\"");

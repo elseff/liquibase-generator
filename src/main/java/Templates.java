@@ -7,7 +7,7 @@ public final class Templates {
                     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
             
-            {changeset}</databaseChangeLog>
+            {changesets}</databaseChangeLog>
             """;
 
     public static final String CREATE_TABLE_XML_TEMPLATE = """
@@ -28,5 +28,9 @@ public final class Templates {
                     <dropTable tableName="{table}"/>
                 </rollback>
             </changeSet>
+            """;
+
+    public static final String FIXME_COMMENT_XML_TEMPLATE = """
+            <!-- FIXME {comment} -->
             """;
 }
