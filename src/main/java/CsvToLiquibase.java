@@ -25,9 +25,7 @@ public class CsvToLiquibase {
             System.out.println("please enter valid csv file name");
             System.exit(1);
         }
-        //System.out.println("Enter the task name");
-//        String taskName = scanner.next();
-        String taskName = "GROUPRECEPTI-2";
+        String taskName = readTaskName();
         if (taskName == null || taskName.isEmpty()) {
             System.out.println("please enter valid task name");
             System.exit(1);
@@ -86,16 +84,32 @@ public class CsvToLiquibase {
         return readBooleanSetting("clean_changelogs_output");
     }
 
+    /**
+     * Читает строковую настройку task_name из YAML-конфигурации.
+     */
+    static String readTaskName() throws IOException {
+        return readSetting("task_name");
+    }
+
     static boolean readBooleanSetting(String key) throws IOException {
+        return Boolean.parseBoolean(readSetting(key));
+    }
+
+    static String readSetting(String key) throws IOException {
         String prefix = key + ":";
         for (String line : Files.readAllLines(CONFIG_FILE, StandardCharsets.UTF_8)) {
             String trimmed = line.trim();
             if (trimmed.startsWith(prefix)) {
                 String value = trimmed.substring(prefix.length()).trim();
-                return Boolean.parseBoolean(value);
+                if (value.length() >= 2
+                        && ((value.startsWith("\"") && value.endsWith("\""))
+                        || (value.startsWith("'") && value.endsWith("'")))) {
+                    value = value.substring(1, value.length() - 1);
+                }
+                return value;
             }
         }
-        return false;
+        return null;
     }
 
     /**
