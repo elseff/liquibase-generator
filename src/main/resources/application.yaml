@@ -1,3 +1,4 @@
 changelog_output: false
 clean_changelogs_output: true
 task_name: GROUPRECEPTI-2
+generate_multiplle_files: true

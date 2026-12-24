@@ -20,17 +20,40 @@ public class CsvToLiquibase {
         }
         boolean changelogOutput = readChangelogOutput();
         System.out.println("Changelog: " + changelogOutput);
-        String csvFile = findCsvFile();
-        if (csvFile == null || csvFile.isEmpty()) {
-            System.out.println("please enter valid csv file name");
-            System.exit(1);
-        }
         String taskName = readTaskName();
         if (taskName == null || taskName.isEmpty()) {
             System.out.println("please enter valid task name");
             System.exit(1);
         }
         System.out.printf("Task name is %s\n", taskName);
+
+        List<String> csvFiles = findCsvFiles();
+        if (csvFiles.isEmpty()) {
+            System.out.println("please enter valid csv file name");
+            System.exit(1);
+        }
+
+        List<String> selectedFiles;
+        if (readGenerateMultipleFiles()) {
+            selectedFiles = csvFiles;
+        } else {
+            String csvFile = selectCsvFile(csvFiles);
+            if (csvFile == null || csvFile.isEmpty()) {
+                System.out.println("please enter valid csv file name");
+                System.exit(1);
+            }
+            selectedFiles = List.of(csvFile);
+        }
+
+        for (String csvFile : selectedFiles) {
+            generateForFile(csvFile, taskName, changelogOutput);
+        }
+    }
+
+    /**
+     * Генерирует changeset для одного CSV-файла и записывает его в выходную директорию.
+     */
+    static void generateForFile(String csvFile, String taskName, boolean changelogOutput) throws IOException {
         String table = csvFile.split("\\.")[0];
         if (table == null || table.isEmpty()) {
             System.err.println("Please enter a valid table name");
@@ -91,6 +114,13 @@ public class CsvToLiquibase {
         return readSetting("task_name");
     }
 
+    /**
+     * Читает boolean-настройку generate_multiplle_files из YAML-конфигурации.
+     */
+    static boolean readGenerateMultipleFiles() throws IOException {
+        return readBooleanSetting("generate_multiplle_files");
+    }
+
     static boolean readBooleanSetting(String key) throws IOException {
         return Boolean.parseBoolean(readSetting(key));
     }
@@ -132,21 +162,22 @@ public class CsvToLiquibase {
 
     /**
      * Ищет файлы с расширением .csv в корне проекта.
-     * Если файлов несколько, выводит их списком и предлагает выбрать по номеру.
      */
-    static String findCsvFile() throws IOException {
-        List<String> csvFiles;
+    static List<String> findCsvFiles() throws IOException {
         try (var stream = Files.list(Path.of("."))) {
-            csvFiles = stream
+            return stream
                     .filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv"))
                     .map(p -> p.getFileName().toString())
                     .sorted()
                     .toList();
         }
-        if (csvFiles.isEmpty()) {
-            return null;
-        }
+    }
+
+    /**
+     * Если файлов несколько, выводит их списком и предлагает выбрать по номеру.
+     */
+    static String selectCsvFile(List<String> csvFiles) {
         if (csvFiles.size() == 1) {
             return csvFiles.get(0);
         }
