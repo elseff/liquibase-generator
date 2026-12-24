@@ -1,16 +1,18 @@
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 public class CsvToLiquibase {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
 
     public static void main(String[] args) throws IOException {
-        Scanner scanner = new Scanner(System.in);
-        System.out.println("Enter the path to csv file");
-        String csvFile = scanner.next();
+        String csvFile = findCsvFile();
         if (csvFile == null || csvFile.isEmpty()) {
             System.out.println("please enter valid csv file name");
             System.exit(1);
@@ -43,8 +45,9 @@ public class CsvToLiquibase {
         for (List<String> row : rows.subList(1, rows.size())) {
             if (row.size() < 3) throw new IllegalArgumentException("Мало полей в строке: " + row);
             String name = row.get(0);
-            if (name.equalsIgnoreCase("id")) continue; // id уже есть в шаблоне
-            columns.append(column(name, row.get(1), row.get(2)));
+            //if (name.equalsIgnoreCase("id")) continue; // id уже есть в шаблоне
+            boolean isId = name.equalsIgnoreCase("id") || name.equalsIgnoreCase("global_id");
+            columns.append(column(name, row.get(1), row.get(2), isId));
         }
 
         String xml = """
@@ -53,23 +56,20 @@ public class CsvToLiquibase {
                         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
                         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
-
+                
                     <!-- {table} -->
                     <changeSet id="{taskName}.{number}" author="ktelabs">
                         <validCheckSum>1:any</validCheckSum>
-
+                
                         <preConditions onFail="MARK_RAN">
                             <not>
                                 <tableExists tableName="{table}"/>
                             </not>
                         </preConditions>
-
+                
                         <createTable tableName="{table}">
-                            <column name="id" type="${bigint.type}">
-                                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_{table}"/>
-                            </column>
                 {columns}        </createTable>
-
+                
                         <rollback>
                             <dropTable tableName="{table}"/>
                         </rollback>
@@ -87,7 +87,23 @@ public class CsvToLiquibase {
         System.out.println("Создан " + out);
     }
 
-    /** Читает номер changeset из файла счётчика и сохраняет обратно number + 1. */
+    /**
+     * Ищет первый файл с расширением .csv в корне проекта.
+     */
+    static String findCsvFile() throws IOException {
+        try (var stream = Files.list(Path.of("."))) {
+            return stream
+                    .filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv"))
+                    .map(p -> p.getFileName().toString())
+                    .findFirst()
+                    .orElse(null);
+        }
+    }
+
+    /**
+     * Читает номер changeset из файла счётчика и сохраняет обратно number + 1.
+     */
     static String nextChangesetNumber(Path counterFile) throws IOException {
         long number = Long.parseLong(Files.readString(counterFile, StandardCharsets.UTF_8).trim());
         Files.writeString(counterFile, Long.toString(number + 1), StandardCharsets.UTF_8,
@@ -95,7 +111,7 @@ public class CsvToLiquibase {
         return String.format("%02d", number);
     }
 
-    static String column(String name, String csvType, String notNull) {
+    static String column(String name, String csvType, String notNull, boolean isId) {
         String type = csvType.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
         String base = type;
         String mapped;
@@ -122,10 +138,15 @@ public class CsvToLiquibase {
             sb.append(pad).append("<!-- FIXME: ").append(comment.replace("--", "- -")).append(" -->\n");
         }
         sb.append(pad).append("<column name=\"").append(escape(name))
-          .append("\" type=\"${").append(mapped).append("}\"");
+                .append("\" type=\"${").append(mapped).append("}\"");
         if (notNull.equalsIgnoreCase("true")) {
-            sb.append(">\n").append(pad).append("    <constraints nullable=\"false\"/>\n")
-              .append(pad).append("</column>\n");
+            sb.append(">\n").append(pad);
+            if (isId) {
+                sb.append("    <constraints nullable=\"false\" primaryKey=\"true\" primaryKeyName=\"pk_{table}\"/>\n");
+            } else {
+                sb.append("    <constraints nullable=\"false\"/>\n");
+            }
+            sb.append(pad).append("</column>\n");
         } else {
             sb.append("/>\n");
         }
