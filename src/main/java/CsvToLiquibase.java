@@ -18,8 +18,8 @@ public class CsvToLiquibase {
         if (readCleanChangelogsOutput()) {
             cleanDirectory(CHANGELOGS_DIR);
         }
-        boolean changelogOutput = readChangelogOutput();
-        System.out.println("Changelog: " + changelogOutput);
+        OutputMode outputMode = readOutputMode();
+        System.out.println("Changelog: " + outputMode);
         String taskName = readTaskName();
         if (taskName == null || taskName.isEmpty()) {
             System.out.println("please enter valid task name");
@@ -45,15 +45,40 @@ public class CsvToLiquibase {
             selectedFiles = List.of(csvFile);
         }
 
+        List<GeneratedChangeset> changesets = new ArrayList<>();
         for (String csvFile : selectedFiles) {
-            generateForFile(csvFile, taskName, changelogOutput);
+            changesets.add(buildChangeset(csvFile, taskName));
+        }
+
+        Files.createDirectories(CHANGELOGS_DIR);
+        if (outputMode == OutputMode.ONE_FILE) {
+            StringBuilder body = new StringBuilder();
+            for (GeneratedChangeset cs : changesets) {
+                body.append(cs.xml()).append('\n');
+            }
+            String xml = Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", body.toString());
+            Path out = CHANGELOGS_DIR.resolve("changelog.xml");
+            Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
+            System.out.println("Создан " + out);
+        } else {
+            for (GeneratedChangeset cs : changesets) {
+                Path out = CHANGELOGS_DIR.resolve("%s_%s.xml".formatted(cs.table(), cs.number()));
+                Files.writeString(out, cs.xml(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
+                System.out.println("Создан " + out);
+            }
         }
     }
 
     /**
-     * Генерирует changeset для одного CSV-файла и записывает его в выходную директорию.
+     * Сгенерированный changeset: имя таблицы, номер и XML-текст.
      */
-    static void generateForFile(String csvFile, String taskName, boolean changelogOutput) throws IOException {
+    record GeneratedChangeset(String table, String number, String xml) {
+    }
+
+    /**
+     * Генерирует changeset для одного CSV-файла.
+     */
+    static GeneratedChangeset buildChangeset(String csvFile, String taskName) throws IOException {
         String table = csvFile.split("\\.")[0];
         if (table == null || table.isEmpty()) {
             System.err.println("Please enter a valid table name");
@@ -62,7 +87,6 @@ public class CsvToLiquibase {
         System.out.printf("table name is %s\n", table);
         String number = nextChangesetNumber(COUNTER_FILE);
         System.out.printf("changeset number is %s\n", number);
-        Path dir = CHANGELOGS_DIR;
 
         String text = Files.readString(Path.of(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
         List<List<String>> rows = parse(text);
@@ -83,21 +107,23 @@ public class CsvToLiquibase {
                 .replace("{number}", number)
                 .replace("{columns}", columns)
                 .replace("{table}", escape(table));
-        String xml = changelogOutput ?
-                Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", changeset)
-                : changeset;
 
-        Files.createDirectories(dir);
-        Path out = dir.resolve("%s_%s.xml".formatted(table, number));
-        Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
-        System.out.println("Создан " + out);
+        return new GeneratedChangeset(table, number, changeset);
     }
 
     /**
-     * Читает boolean-настройку changelog_output из YAML-конфигурации.
+     * Читает настройку output_mode из YAML-конфигурации.
      */
-    static boolean readChangelogOutput() throws IOException {
-        return readBooleanSetting("changelog_output");
+    static OutputMode readOutputMode() throws IOException {
+        String value = readSetting("output_mode");
+        if (value == null || value.isEmpty()) {
+            return OutputMode.SEPARATE_FILES;
+        }
+        try {
+            return OutputMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Неизвестное значение changelog_output: " + value);
+        }
     }
 
     /**
