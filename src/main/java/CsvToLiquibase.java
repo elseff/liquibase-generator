@@ -10,8 +10,11 @@ import java.util.Locale;
 public class CsvToLiquibase {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
+    private static final Path CONFIG_FILE = Path.of("src/main/resources/application.yaml");
 
     public static void main(String[] args) throws IOException {
+        boolean changelogOutput = readChangelogOutput();
+        System.out.println("Changelog: " + changelogOutput);
         String csvFile = findCsvFile();
         if (csvFile == null || csvFile.isEmpty()) {
             System.out.println("please enter valid csv file name");
@@ -54,12 +57,28 @@ public class CsvToLiquibase {
                 .replace("{table}", escape(table))
                 .replace("{number}", number)
                 .replace("{columns}", columns);
-        String xml = Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", changeset);
+        String xml = changelogOutput ?
+                Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", changeset)
+                : changeset;
 
         Files.createDirectories(dir);
         Path out = dir.resolve("%s_%s.xml".formatted(table, number));
         Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
         System.out.println("Создан " + out);
+    }
+
+    /**
+     * Читает boolean-настройку changelog_output из YAML-конфигурации.
+     */
+    static boolean readChangelogOutput() throws IOException {
+        for (String line : Files.readAllLines(CONFIG_FILE, StandardCharsets.UTF_8)) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("changelog_output:")) {
+                String value = trimmed.substring("changelog_output:".length()).trim();
+                return Boolean.parseBoolean(value);
+            }
+        }
+        return false;
     }
 
     /**

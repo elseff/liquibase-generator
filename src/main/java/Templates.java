@@ -11,22 +11,22 @@ public final class Templates {
             """;
 
     public static final String CREATE_TABLE_XML_TEMPLATE = """
-                <!-- {table} -->
-                <changeSet id="{taskName}.{number}" author="ktelabs">
-                    <validCheckSum>1:any</validCheckSum>
+            <!-- {table} -->
+            <changeSet id="{taskName}.{number}" author="ktelabs">
+                <validCheckSum>1:any</validCheckSum>
             
-                    <preConditions onFail="MARK_RAN">
-                        <not>
-                            <tableExists tableName="{table}"/>
-                        </not>
-                    </preConditions>
-            
-                    <createTable tableName="{table}">
+                <preConditions onFail="MARK_RAN">
+                    <not>
+                        <tableExists tableName="{table}"/>
+                    </not>
+                </preConditions>
+        
+                <createTable tableName="{table}">
             {columns}                    </createTable>
-            
-                    <rollback>
-                        <dropTable tableName="{table}"/>
-                    </rollback>
-                </changeSet>
+        
+                <rollback>
+                    <dropTable tableName="{table}"/>
+                </rollback>
+            </changeSet>
             """;
 }
