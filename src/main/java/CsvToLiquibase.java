@@ -3,19 +3,27 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** Запуск: java CsvToLiquibase.java table.csv table_name 01 [папка] */
 public class CsvToLiquibase {
 
     public static void main(String[] args) throws IOException {
-        if (args.length < 3) {
-            System.err.println("Аргументы: <csv> <таблица> <номер> [папка]");
+        Scanner scanner = new Scanner(System.in);
+        System.out.println("Enter the path to csv file");
+        String csvFile = scanner.next();
+        if (csvFile == null || csvFile.isEmpty()) {
+            System.out.println("please enter valid csv file name");
             System.exit(1);
         }
-        String table = args[1];
-        String number = args[2];
-        Path dir = Path.of(args.length > 3 ? args[3] : "liquibase/src/main/resources");
+        String table = csvFile.split("\\.")[0];
+        if (table == null || table.isEmpty()) {
+            System.err.println("Please enter a valid table name");
+            System.exit(1);
+        }
+        System.out.printf("table name is %s\n", table);
+        System.out.println("Enter changeset number");
+        String number = scanner.next();
+        Path dir = Path.of(args.length > 3 ? args[3] : ".");
 
-        String text = Files.readString(Path.of(args[0]), StandardCharsets.UTF_8).replace("\uFEFF", "");
+        String text = Files.readString(Path.of(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
         List<List<String>> rows = parse(text);
         if (rows.isEmpty() || rows.get(0).size() < 3 || !rows.get(0).get(2).equalsIgnoreCase("NOT NULL")) {
             throw new IllegalArgumentException("Ожидается заголовок: Атрибут;DATATYPE;NOT NULL;...");
@@ -34,8 +42,7 @@ public class CsvToLiquibase {
                 <databaseChangeLog
                         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
                         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
-                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+                        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
 
                     <!-- {table} -->
                     <changeSet id="GROUPRECEPTI-2.{number}" author="ktelabs">
@@ -49,7 +56,7 @@ public class CsvToLiquibase {
 
                         <createTable tableName="{table}">
                             <column name="id" type="${bigint.type}">
-                                <constraints nullable="false" primaryKey="true" primaryKeyName="{table}_PK"/>
+                                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_{table}"/>
                             </column>
                 {columns}        </createTable>
 
@@ -71,12 +78,14 @@ public class CsvToLiquibase {
 
     static String column(String name, String csvType, String notNull) {
         String type = csvType.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
-        String base = type.replaceAll("\\(.*", "");
+        String base = type;
         String mapped;
         String comment = null;
         switch (base) {
             case "STRING" -> mapped = "varchar.2000.type";
             case "INT" -> mapped = "integer.type";
+            case "FLAG(BOOLEAN)" -> mapped = "boolean.type";
+            case "DATE" -> mapped = "date.type";
             case "NUMBER" -> {
                 mapped = "bigint.type";
                 comment = "проверить BIGINT, в CSV: " + csvType;
