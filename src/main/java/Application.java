@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
 
-public class CsvToLiquibase {
+public class Application {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
     private static final TypeMapper TYPE_MAPPER = new TypeMapper();
@@ -141,7 +141,6 @@ public class CsvToLiquibase {
                     .filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv"))
                     .map(p -> p.getFileName().toString())
-                    .sorted()
                     .toList();
         }
     }
