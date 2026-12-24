@@ -92,7 +92,7 @@ public class CsvToLiquibase {
         long number = Long.parseLong(Files.readString(counterFile, StandardCharsets.UTF_8).trim());
         Files.writeString(counterFile, Long.toString(number + 1), StandardCharsets.UTF_8,
                 StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-        return Long.toString(number);
+        return String.format("%02d", number);
     }
 
     static String column(String name, String csvType, String notNull) {
