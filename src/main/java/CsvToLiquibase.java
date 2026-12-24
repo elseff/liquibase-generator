@@ -5,6 +5,8 @@ import java.util.*;
 
 public class CsvToLiquibase {
 
+    private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
+
     public static void main(String[] args) throws IOException {
         Scanner scanner = new Scanner(System.in);
         System.out.println("Enter the path to csv file");
@@ -19,8 +21,8 @@ public class CsvToLiquibase {
             System.exit(1);
         }
         System.out.printf("table name is %s\n", table);
-        System.out.println("Enter changeset number");
-        String number = scanner.next();
+        String number = nextChangesetNumber(COUNTER_FILE);
+        System.out.printf("changeset number is %s\n", number);
         Path dir = Path.of(args.length > 3 ? args[3] : ".");
 
         String text = Files.readString(Path.of(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
@@ -74,6 +76,14 @@ public class CsvToLiquibase {
         Path out = dir.resolve(table + ".xml");
         Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
         System.out.println("Создан " + out);
+    }
+
+    /** Читает номер changeset из файла счётчика и сохраняет обратно number + 1. */
+    static String nextChangesetNumber(Path counterFile) throws IOException {
+        long number = Long.parseLong(Files.readString(counterFile, StandardCharsets.UTF_8).trim());
+        Files.writeString(counterFile, Long.toString(number + 1), StandardCharsets.UTF_8,
+                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+        return Long.toString(number);
     }
 
     static String column(String name, String csvType, String notNull) {
