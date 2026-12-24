@@ -49,11 +49,12 @@ public class CsvToLiquibase {
             columns.append(column(name, row.get(1), row.get(2), isIdentifier));
         }
 
-        String xml = Templates.CREATE_TABLE_XML_TEMPLATE
+        String changeset = Templates.CREATE_TABLE_XML_TEMPLATE
                 .replace("{taskName}", escape(taskName))
                 .replace("{table}", escape(table))
                 .replace("{number}", number)
                 .replace("{columns}", columns);
+        String xml = Templates.CHANGELOG_XML_TEMPLATE.replace("{changeset}", changeset);
 
         Files.createDirectories(dir);
         Path out = dir.resolve("%s_%s.xml".formatted(table, number));

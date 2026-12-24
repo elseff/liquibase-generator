@@ -1,12 +1,16 @@
 public final class Templates {
 
-    public static final String CREATE_TABLE_XML_TEMPLATE = """
+    public static final String CHANGELOG_XML_TEMPLATE = """
             <?xml version="1.0" encoding="UTF-8"?>
             <databaseChangeLog
                     xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
                     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
             
+            {changeset}</databaseChangeLog>
+            """;
+
+    public static final String CREATE_TABLE_XML_TEMPLATE = """
                 <!-- {table} -->
                 <changeSet id="{taskName}.{number}" author="ktelabs">
                     <validCheckSum>1:any</validCheckSum>
@@ -24,6 +28,5 @@ public final class Templates {
                         <dropTable tableName="{table}"/>
                     </rollback>
                 </changeSet>
-            </databaseChangeLog>
             """;
 }
