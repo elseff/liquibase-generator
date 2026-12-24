@@ -13,6 +13,7 @@ public class CsvToLiquibase {
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
     private static final Path CONFIG_FILE = Path.of("src/main/resources/application.yaml");
     private static final Path CHANGELOGS_DIR = Path.of("./output/changelogs");
+    private static final TypeMapper TYPE_MAPPER = new TypeMapper();
 
     public static void main(String[] args) throws IOException {
         if (readCleanChangelogsOutput()) {
@@ -242,33 +243,15 @@ public class CsvToLiquibase {
     }
 
     static String column(String name, String csvType, String notNull, boolean isIdentifier) {
-        String type = csvType.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
-        String base = type;
-        String mapped;
-        String comment = null;
-        switch (base) {
-            case "STRING" -> mapped = "varchar.2000.type";
-            case "INT" -> mapped = "integer.type";
-            case "FLAG(BOOLEAN)" -> mapped = "boolean.type";
-            case "DATE" -> mapped = "date.type";
-            case "NUMBER" -> {
-                mapped = "bigint.type";
-                comment = "проверить BIGINT, в CSV: " + csvType;
-            }
-            default -> {
-                mapped = "FIXME.type";
-                comment = "неизвестный тип: " + csvType;
-            }
-        }
-        if (base.equals("STRING") && !type.equals("STRING")) comment = "проверить длину, в CSV: " + csvType;
+        TypeMapper.MappedType mapped = TYPE_MAPPER.map(csvType);
 
         StringBuilder sb = new StringBuilder();
         String pad = " ".repeat(12);
-        if (comment != null) {
-            sb.append(pad).append("<!-- FIXME: ").append(comment.replace("--", "- -")).append(" -->\n");
+        if (mapped.comment() != null) {
+            sb.append(pad).append("<!-- FIXME: ").append(mapped.comment().replace("--", "- -")).append(" -->\n");
         }
         sb.append(pad).append("<column name=\"").append(escape(name))
-                .append("\" type=\"${").append(mapped).append("}\"");
+                .append("\" type=\"${").append(mapped.placeholder()).append("}\"");
         if (notNull.equalsIgnoreCase("true")) {
             sb.append(">\n").append(pad);
             if (isIdentifier) {
