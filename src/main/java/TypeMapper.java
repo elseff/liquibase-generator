@@ -43,7 +43,7 @@ public final class TypeMapper {
             ruleWithSize("bigint.type", "проверить BIGINT, в CSV: {csvType}", "NUMBER", "BIGINT"),
             rule("bigint.type", "проверить BIGINT, в CSV: {csvType}", "NUMBER", "BIGINT", "LONG"),
             rule("boolean.type", null, "FLAG", "BOOLEAN", "BOOL", "FLAG(BOOLEAN)"),
-            rule("date.type", null, "DATE"),
+            rule("date.type", null, "DATE", "DATA"),
             rule("datetime.type", null, "DATETIME", "TIMESTAMP")
     );
 

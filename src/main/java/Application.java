@@ -3,10 +3,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Scanner;
+import java.util.*;
 
 public class Application {
 
@@ -100,22 +97,38 @@ public class Application {
         if (isResultTableLowerCase) {
             table = table.toLowerCase();
         }
-        //System.out.printf("table name is %s\n", table);
         String number = nextChangesetNumber(COUNTER_FILE);
-        //System.out.printf("changeset number is %s\n", number);
 
         String text = Files.readString(directory.resolve(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
         List<List<String>> rows = parse(text);
-        if (rows.isEmpty() || rows.get(0).size() < 3 || !rows.get(0).get(2).equalsIgnoreCase("NOT NULL")) {
-            throw new IllegalArgumentException("Ожидается заголовок: Атрибут;DATATYPE;NOT NULL;...");
+        if (rows == null || rows.isEmpty()) {
+            throw new IllegalArgumentException("пустые rows");
         }
+        List<String> header = rows.get(0);
+        int nameIndex = -1;
+        int dataTypeIndex = -1;
+        int notNullColumnIndex = -1;
+        for (int i = 0; i < header.size(); i++) {
+            String columnName = header.get(i).toLowerCase().replace(" ", "");
+            if (Set.of("параметр", "имяатрибутавбд", "атрибут").contains(columnName)) {
+                nameIndex = i;
+            } else if (Set.of("datatype", "типданных", "тип").contains(columnName)) {
+                dataTypeIndex = i;
+            } else if (Set.of("об.", "обязательность", "notnull").contains(columnName)) {
+                notNullColumnIndex = i;
+            }
+        }
+        List<Integer> columnNames = Arrays.asList(nameIndex, dataTypeIndex, notNullColumnIndex);
+        exitOnFail(columnNames.contains(-1), String.format("не удалось определить колонку %s in file %s", Arrays.toString(columnNames.toArray()), csvFile));
 
         StringBuilder columns = new StringBuilder();
         for (List<String> row : rows.subList(1, rows.size())) {
             if (row.size() < 3) throw new IllegalArgumentException("Мало полей в строке: " + row);
-            String name = row.get(0);
+            String name = row.get(nameIndex);
             boolean isIdentifier = name.equalsIgnoreCase("id") || name.equalsIgnoreCase("global_id");
-            columns.append(column(name, row.get(1), row.get(2), isIdentifier));
+            String dataType = row.get(dataTypeIndex);
+            String notNull = row.get(notNullColumnIndex);
+            columns.append(column(name, dataType, notNull, isIdentifier));
         }
 
         String changeset = Templates.CREATE_TABLE_XML_TEMPLATE
@@ -206,17 +219,17 @@ public class Application {
         return String.format("%02d", newNumber);
     }
 
-    static String column(String name, String csvType, String notNull, boolean isIdentifier) {
-        TypeMapper.MappedType mapped = TYPE_MAPPER.map(csvType);
+    static String column(String name, String csvDataType, String notNull, boolean isIdentifier) {
+        TypeMapper.MappedType mappedDataType = TYPE_MAPPER.map(csvDataType);
 
         StringBuilder sb = new StringBuilder();
         String pad = Templates.pad8;
-        if (mapped.comment() != null) {
-            sb.append(pad).append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", mapped.comment()));
+        if (mappedDataType.comment() != null) {
+            sb.append(pad).append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", mappedDataType.comment()));
         }
         sb.append(pad).append("<column name=\"").append(escape(name))
-                .append("\" type=\"${").append(mapped.placeholder()).append("}\"");
-        if (notNull.equalsIgnoreCase("true")) {
+                .append("\" type=\"${").append(mappedDataType.placeholder()).append("}\"");
+        if (notNull.equalsIgnoreCase("true") || notNull.equalsIgnoreCase("да")) {
             sb.append(">\n").append(pad);
             if (isIdentifier) {
                 sb.append(Templates.pad4).append("<constraints nullable=\"false\" primaryKey=\"true\" primaryKeyName=\"pk_{table}\"/>\n");

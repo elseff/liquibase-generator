@@ -22,7 +22,7 @@ public final class Templates {
                 </preConditions>
             
                 <createTable tableName="{table}">
-            {columns}                    </createTable>
+            {columns}    </createTable>
             
                 <rollback>
                     <dropTable tableName="{table}"/>
