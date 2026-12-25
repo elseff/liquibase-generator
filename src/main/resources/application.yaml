@@ -1,7 +1,18 @@
+# вывод - ONE_FILE - все в один файл, SEPARATE_FILES - несколько файлов
 output_mode: SEPARATE_FILES
+# очистка перед запуском директории с выводом
 clean_output_directory: true
+# имя задачи
 task_name: GROUPRECEPTI-2
+# генерация нескольких файлов (false - выбор из предложенных)
 generate_multiplle_files: true
+# входящая директория
 input_directory: ./input/csv
+# выходящая директория
 output_directory: ./output/changelogs
+# приводить имя таблицы к нижнему регистру
 result_table_lower_case: true
+# разделять имя csv-файла по проблему, вытаскивая содержимое ()
+split_csv_filename_by_space: true
+# установка номера ченжсета в 1 перед запуском
+reset_changeset_counter: true

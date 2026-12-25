@@ -57,6 +57,14 @@ public final class AppOptions {
         return readOptionBool("result_table_lower_case");
     }
 
+    public static boolean isSplitCsvFilenameBySpace() throws IOException {
+        return readOptionBool("split_csv_filename_by_space");
+    }
+
+    public static boolean isResetChangesetCounter() throws IOException {
+        return readOptionBool("reset_changeset_counter");
+    }
+
     public static boolean readOptionBool(String key) throws IOException {
         return Boolean.parseBoolean(readOption(key));
     }

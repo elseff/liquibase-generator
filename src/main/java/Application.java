@@ -25,6 +25,10 @@ public class Application {
         if (AppOptions.isCleanOutputDirectory()) {
             cleanDirectory(outputDirectory);
         }
+        boolean resetChangesetCounter = AppOptions.isResetChangesetCounter();
+        if (resetChangesetCounter) {
+            resetChangesetCounter(COUNTER_FILE);
+        }
         OutputMode outputMode = AppOptions.getOutputMode();
         exitOnFail(outputMode == null, "please enter valid output mode");
         String taskName = AppOptions.getTaskName();
@@ -87,8 +91,13 @@ public class Application {
             System.err.println("Please enter a valid table name");
             System.exit(1);
         }
+        boolean isSplitCsvFileNameBySpace = AppOptions.isSplitCsvFilenameBySpace();
+        if (isSplitCsvFileNameBySpace) {
+            String[] splitParts = table.split(" ");
+            table = splitParts[splitParts.length - 1].replaceAll("[()]", "");
+        }
         boolean isResultTableLowerCase = AppOptions.isResultTableLowerCase();
-        if (isResultTableLowerCase){
+        if (isResultTableLowerCase) {
             table = table.toLowerCase();
         }
         //System.out.printf("table name is %s\n", table);
@@ -190,11 +199,18 @@ public class Application {
         return String.format("%02d", number);
     }
 
+    static String resetChangesetCounter(Path counterFile) throws IOException {
+        int newNumber = 1;
+        Files.writeString(counterFile, Long.toString(newNumber), StandardCharsets.UTF_8,
+                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+        return String.format("%02d", newNumber);
+    }
+
     static String column(String name, String csvType, String notNull, boolean isIdentifier) {
         TypeMapper.MappedType mapped = TYPE_MAPPER.map(csvType);
 
         StringBuilder sb = new StringBuilder();
-        String pad = Templates.pad12;
+        String pad = Templates.pad8;
         if (mapped.comment() != null) {
             sb.append(pad).append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", mapped.comment()));
         }
