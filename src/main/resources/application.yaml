@@ -1,5 +1,5 @@
 # вывод - ONE_FILE - все в один файл, SEPARATE_FILES - несколько файлов
-output_mode: SEPARATE_FILES
+output_mode: ONE_FILE
 # очистка перед запуском директории с выводом
 clean_output_directory: true
 # имя задачи
@@ -12,7 +12,7 @@ input_directory: ./input/csv
 output_directory: ./output/changelogs
 # приводить имя таблицы к нижнему регистру
 result_table_lower_case: true
-# разделять имя csv-файла по проблему, вытаскивая содержимое ()
+# разделять имя csv-файла по пробелу, вытаскивая содержимое скобок ()
 split_csv_filename_by_space: true
 # установка номера ченжсета в 1 перед запуском
 reset_changeset_counter: true
