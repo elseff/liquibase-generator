@@ -44,7 +44,8 @@ public final class TypeMapper {
             rule("bigint.type", "проверить BIGINT, в CSV: {csvType}", "NUMBER", "BIGINT", "LONG"),
             rule("boolean.type", null, "FLAG", "BOOLEAN", "BOOL", "FLAG(BOOLEAN)"),
             rule("date.type", null, "DATE", "DATA"),
-            rule("datetime.type", null, "DATETIME", "TIMESTAMP")
+            rule("text.type", null, "TEXT"),
+            rule("timestamp.type", null, "DATETIME", "TIMESTAMP")
     );
 
     private final List<Rule> rules;
@@ -71,13 +72,26 @@ public final class TypeMapper {
      */
     public MappedType map(String csvType) {
         String normalized = normalize(csvType);
+        if (normalized.toLowerCase().contains("\n")){
+            String[] splitParts = normalized.split("\n");
+            int columnNameIndex = -1;
+            for (int i = 0; i < splitParts.length; i++) {
+                String splitPart = splitParts[i].toLowerCase();
+                if (splitPart.contains("pk") || splitPart.contains("fk")) {
+                    continue;
+                }
+                columnNameIndex = i;
+                break;
+            }
+            normalized = splitParts[columnNameIndex];
+        }
         for (Rule rule : rules) {
             Matcher matcher = rule.pattern().matcher(normalized);
             if (matcher.matches()) {
                 return rule.apply(csvType == null ? "" : csvType.trim(), matcher);
             }
         }
-        return new MappedType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + csvType);
+        return new MappedType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + csvType.split("\n")[0]);
     }
 
     /**
@@ -113,7 +127,7 @@ public final class TypeMapper {
 
     /** Приводит тип к сравнимому виду: UPPER, без пробелов. */
     private static String normalize(String csvType) {
-        return csvType == null ? "" : csvType.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        return csvType == null ? "" : csvType.toUpperCase(Locale.ROOT);
     }
 
     /**
@@ -137,7 +151,7 @@ public final class TypeMapper {
         MappedType apply(String originalType, Matcher matcher) {
             String size = matcher.groupCount() > 0 && matcher.group(1) != null ? matcher.group(1) : "";
             String placeholder = this.placeholder.replace("{size}", size);
-            String comment = this.comment == null ? null : this.comment.replace("{csvType}", originalType);
+            String comment = this.comment == null ? null : this.comment.replace("{csvType}", originalType.replace("\n"," "));
             return new MappedType(placeholder, comment);
         }
     }
