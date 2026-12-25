@@ -70,7 +70,7 @@ public final class TypeMapper {
      * @param csvType тип из CSV, например {@code STRING (40)}
      * @return плейсхолдер и необязательный FIXME-комментарий
      */
-    public MappedType map(String csvType) {
+    public XmlDataType map(String csvType) {
         String normalized = normalize(csvType);
         if (normalized.toLowerCase().contains("\n")){
             String[] splitParts = normalized.split("\n");
@@ -91,7 +91,7 @@ public final class TypeMapper {
                 return rule.apply(csvType == null ? "" : csvType.trim(), matcher);
             }
         }
-        return new MappedType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + csvType.split("\n")[0]);
+        return new XmlDataType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + csvType.split("\n")[0]);
     }
 
     /**
@@ -136,7 +136,7 @@ public final class TypeMapper {
      * @param placeholder плейсхолдер типа, подставляется в {@code ${...}}
      * @param comment     FIXME-комментарий или {@code null}
      */
-    public record MappedType(String placeholder, String comment) {
+    public record XmlDataType(String placeholder, String comment) {
     }
 
     /**
@@ -148,11 +148,11 @@ public final class TypeMapper {
      */
     public record Rule(Pattern pattern, String placeholder, String comment) {
 
-        MappedType apply(String originalType, Matcher matcher) {
+        XmlDataType apply(String originalType, Matcher matcher) {
             String size = matcher.groupCount() > 0 && matcher.group(1) != null ? matcher.group(1) : "";
             String placeholder = this.placeholder.replace("{size}", size);
             String comment = this.comment == null ? null : this.comment.replace("{csvType}", originalType.replace("\n"," "));
-            return new MappedType(placeholder, comment);
+            return new XmlDataType(placeholder, comment);
         }
     }
 }

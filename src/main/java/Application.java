@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class Application {
 
@@ -53,40 +54,34 @@ public class Application {
             selectedFiles = List.of(csvFile);
         }
 
-        List<GeneratedChangeset> changesets = new ArrayList<>();
+        List<Changeset> changesets = new ArrayList<>();
         for (String csvFile : selectedFiles) {
-            changesets.add(buildChangeset(inputDirectory, csvFile, taskName));
+            changesets.add(buildCreateTableChangeset(inputDirectory, csvFile, taskName));
         }
 
         Files.createDirectories(outputDirectory);
         if (outputMode == OutputMode.ONE_FILE) {
             StringBuilder body = new StringBuilder();
-            for (GeneratedChangeset cs : changesets) {
-                body.append(cs.xml()).append('\n');
+            for (Changeset cs : changesets) {
+                body.append(cs.getXml()).append('\n');
             }
             String xml = Templates.CHANGELOG_XML_TEMPLATE.replace("{changesets}", body.toString());
             Path out = outputDirectory.resolve("changelog.xml");
             Files.writeString(out, xml, StandardOpenOption.CREATE_NEW); // не перезаписывает файл
             System.out.println("Создан " + out);
         } else {
-            for (GeneratedChangeset cs : changesets) {
-                Path out = outputDirectory.resolve("%s_%s.xml".formatted(cs.table(), cs.number()));
-                Files.writeString(out, cs.xml(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
+            for (Changeset cs : changesets) {
+                Path out = outputDirectory.resolve("%s_%s.xml".formatted(cs.getType().name(), cs.getBaseTableName()));
+                Files.writeString(out, cs.getXml(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
                 System.out.println("Создан " + out);
             }
         }
     }
 
     /**
-     * Сгенерированный changeset: имя таблицы, номер и XML-текст.
-     */
-    record GeneratedChangeset(String table, String number, String xml) {
-    }
-
-    /**
      * Генерирует changeset для одного CSV-файла.
      */
-    static GeneratedChangeset buildChangeset(Path directory, String csvFile, String taskName) throws IOException {
+    static Changeset buildCreateTableChangeset(Path directory, String csvFile, String taskName) throws IOException {
         String table = csvFile.split("\\.")[0];
         if (table == null || table.isEmpty()) {
             System.err.println("Please enter a valid table name");
@@ -122,26 +117,36 @@ public class Application {
                 notNullColumnIndex = i;
             }
         }
-        List<Integer> columnNames = Arrays.asList(nameIndex, dataTypeIndex, notNullColumnIndex);
-        exitOnFail(columnNames.contains(-1), String.format("не удалось определить колонку %s in file %s", Arrays.toString(columnNames.toArray()), csvFile));
+        exitOnFail(Arrays.asList(nameIndex, dataTypeIndex, notNullColumnIndex).contains(-1),
+                String.format("не удалось определить колонки in file %s", csvFile));
 
-        StringBuilder columns = new StringBuilder();
+        List<XmlColumn> xmlColumns = new ArrayList<>();
         for (List<String> row : rows.subList(1, rows.size())) {
             if (row.size() < 3) throw new IllegalArgumentException("Мало полей в строке: " + row);
             String name = row.get(nameIndex);
-            boolean isIdentifier = name.equalsIgnoreCase("id") || name.equalsIgnoreCase("global_id");
             String dataType = row.get(dataTypeIndex);
             String notNull = row.get(notNullColumnIndex);
-            columns.append(column(name, dataType, notNull, isIdentifier));
+            xmlColumns.add(generateXmlColumn(table, name, dataType, notNull));
         }
+        String resultColumnsStr = xmlColumns.stream()
+                .map(XmlColumn::getXmlText)
+                .collect(Collectors.joining());
 
-        String changeset = Templates.CREATE_TABLE_XML_TEMPLATE
+        String resultXml = Templates.CREATE_TABLE_XML_TEMPLATE
                 .replace("{taskName}", escape(taskName))
                 .replace("{number}", number)
-                .replace("{columns}", columns)
+                .replace("{columns}", resultColumnsStr)
                 .replace("{table}", escape(table));
 
-        return new GeneratedChangeset(table, number, changeset);
+        String id = "%s.%s".formatted(taskName, number);
+
+        return new Changeset(ChangesetType.CREATE_TABLE, id, table, number, resultXml, null); // FIXME depends
+    }
+
+    private static Changeset buildForeignkeyChangeset(String taskName, String number) {
+
+        String id = "%s.%s".formatted(taskName, number);
+        return new Changeset(ChangesetType.ADD_FOREIGN_KEY, id, null, null, null, null);
     }
 
     /**
@@ -221,28 +226,45 @@ public class Application {
                 StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
     }
 
-    static String column(String name, String csvDataType, String notNull, boolean isIdentifier) {
-        TypeMapper.MappedType mappedDataType = TYPE_MAPPER.map(csvDataType);
+    static XmlColumn generateXmlColumn(String tableName, String csvColumnName, String csvDataType, String csvNotNull) {
+        TypeMapper.XmlDataType dataType = TYPE_MAPPER.map(csvDataType);
 
-        StringBuilder sb = new StringBuilder();
-        String pad = Templates.pad8;
-        if (mappedDataType.comment() != null) {
-            sb.append(pad).append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", mappedDataType.comment()));
+        StringBuilder resultXmlBuilder = new StringBuilder();
+        if (dataType.comment() != null) {
+            resultXmlBuilder.append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", dataType.comment()));
         }
-        sb.append(pad).append("<column name=\"").append(escape(name))
-                .append("\" type=\"${").append(mappedDataType.placeholder()).append("}\"");
-        if (notNull.equalsIgnoreCase("true") || notNull.equalsIgnoreCase("да")) {
-            sb.append(">\n").append(pad);
-            if (isIdentifier) {
-                sb.append(Templates.pad4).append("<constraints nullable=\"false\" primaryKey=\"true\" primaryKeyName=\"pk_{table}\"/>\n");
-            } else {
-                sb.append(Templates.pad4).append("<constraints nullable=\"false\"/>\n");
-            }
-            sb.append(pad).append("</column>\n");
+        CsvColumnType columnType = defineColumnType(csvColumnName, csvDataType);
+        boolean nullable = defineNullable(csvNotNull);
+        if (CsvColumnType.PK.equals(columnType)) {
+            resultXmlBuilder.append(Templates.PRIMARY_KEY_XML_COLUMN_TEMPLATE);
         } else {
-            sb.append("/>\n");
+            if (nullable) {
+                resultXmlBuilder.append(Templates.NULLABLE_XML_COLUMN_TEMPLATE);
+            } else {
+                resultXmlBuilder.append(Templates.NOT_NULLABLE_XML_COLUMN_TEMPLATE);
+            }
         }
-        return sb.toString();
+
+        String resultXml = resultXmlBuilder.toString()
+                .replace("{columnName}", escape(csvColumnName))
+                .replace("{columnType}", dataType.placeholder())
+                .replace("{tableName}", tableName);
+
+        return new XmlColumn(tableName, csvColumnName, dataType, nullable, columnType, resultXml);
+    }
+
+    private static boolean defineNullable(String csvNotNull) {
+        return csvNotNull.equalsIgnoreCase("false") || csvNotNull.equalsIgnoreCase("нет");
+    }
+
+    private static CsvColumnType defineColumnType(String csvColumnName, String csvDataType) {
+        if (csvColumnName.equalsIgnoreCase("id") || csvColumnName.equalsIgnoreCase("global_id")) {
+            return CsvColumnType.PK;
+        }
+        if (csvDataType.contains("fk")) {
+            return CsvColumnType.FK;
+        }
+        return CsvColumnType.REGULAR;
     }
 
     static List<List<String>> parse(String text) {

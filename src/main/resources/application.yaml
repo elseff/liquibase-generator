@@ -1,5 +1,5 @@
 # вывод - ONE_FILE - все в один файл, SEPARATE_FILES - несколько файлов
-output_mode: ONE_FILE
+output_mode: SEPARATE_FILES
 # очистка перед запуском директории с выводом
 clean_output_directory: true
 # имя задачи
