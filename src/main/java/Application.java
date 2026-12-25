@@ -87,9 +87,13 @@ public class Application {
             System.err.println("Please enter a valid table name");
             System.exit(1);
         }
-        System.out.printf("table name is %s\n", table);
+        boolean isResultTableLowerCase = AppOptions.isResultTableLowerCase();
+        if (isResultTableLowerCase){
+            table = table.toLowerCase();
+        }
+        //System.out.printf("table name is %s\n", table);
         String number = nextChangesetNumber(COUNTER_FILE);
-        System.out.printf("changeset number is %s\n", number);
+        //System.out.printf("changeset number is %s\n", number);
 
         String text = Files.readString(directory.resolve(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
         List<List<String>> rows = parse(text);

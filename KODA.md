@@ -23,7 +23,7 @@ CSV-типы с Liquibase-типами и формирует готовый фа
 | Путь | Назначение |
 |------|-----------|
 | `pom.xml` | Конфигурация Maven (Java 17, UTF-8, без плагинов и зависимостей) |
-| `src/main/java/CsvToLiquibase.java` | Единственный класс — вся логика генерации changeset |
+| `src/main/java/Application.java` | Единственный класс — вся логика генерации changeset |
 | `src/test/java/` | Пусто (тестов нет) |
 | `mkb10_active_short_name.csv` | Пример входного CSV (спецификация таблицы МКБ-10) |
 | `changeset-counter.txt` | Счётчик изменений (содержит `1`) |
@@ -69,15 +69,15 @@ mvn compile
 
 ### Запуск
 
-Класс `CsvToLiquibase.main` принимает путь к CSV из консоли (`Scanner.next()`), а выходной
+Класс `Application.main` принимает путь к CSV из консоли (`Scanner.next()`), а выходной
 каталог — из четвёртого позиционного аргумента (`args[3]`, по умолчанию `.`).
 
 ```bash
 mvn compile
-java -cp target/classes CsvToLiquibase mkb10_active_short_name.csv
+java -cp target/classes Application mkb10_active_short_name.csv
 ```
 
-Запуск в IDE: `CsvToLiquibase` → Run. В консоли утилита запросит путь к CSV и номер changeset.
+Запуск в IDE: `Application` → Run. В консоли утилита запросит путь к CSV и номер changeset.
 
 ### Тестирование
 

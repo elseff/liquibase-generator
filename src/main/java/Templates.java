@@ -31,7 +31,7 @@ public final class Templates {
             """;
 
     public static final String FIXME_COMMENT_XML_TEMPLATE = """
-            <!-- FIXME {comment} -->
+            <!--    FIXME {comment}     -->
             """;
 
     public static final String pad4 = " ".repeat(4);

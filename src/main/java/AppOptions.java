@@ -53,6 +53,10 @@ public final class AppOptions {
         return readOptionBool("generate_multiplle_files");
     }
 
+    public static boolean isResultTableLowerCase() throws IOException {
+        return readOptionBool("result_table_lower_case");
+    }
+
     public static boolean readOptionBool(String key) throws IOException {
         return Boolean.parseBoolean(readOption(key));
     }
