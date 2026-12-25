@@ -10,6 +10,10 @@ public class Application {
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
     private static final TypeMapper TYPE_MAPPER = new TypeMapper();
 
+    public static final Set<String> COLUMN_NAME_MAPPINGS = Set.of("параметр", "имяатрибутавбд", "атрибут");
+    public static final Set<String> DATATYPE_MAPPINGS = Set.of("datatype", "типданных", "тип");
+    public static final Set<String> NOT_NULL_MAPPINGS = Set.of("об.", "обязательность", "notnull", "об");
+
     public static void main(String[] args) throws IOException {
 
         String inputDirectoryOption = AppOptions.readOption("input_directory");
@@ -110,11 +114,11 @@ public class Application {
         int notNullColumnIndex = -1;
         for (int i = 0; i < header.size(); i++) {
             String columnName = header.get(i).toLowerCase().replace(" ", "");
-            if (Set.of("параметр", "имяатрибутавбд", "атрибут").contains(columnName)) {
+            if (COLUMN_NAME_MAPPINGS.contains(columnName)) {
                 nameIndex = i;
-            } else if (Set.of("datatype", "типданных", "тип").contains(columnName)) {
+            } else if (DATATYPE_MAPPINGS.contains(columnName)) {
                 dataTypeIndex = i;
-            } else if (Set.of("об.", "обязательность", "notnull").contains(columnName)) {
+            } else if (NOT_NULL_MAPPINGS.contains(columnName)) {
                 notNullColumnIndex = i;
             }
         }
@@ -212,11 +216,9 @@ public class Application {
         return String.format("%02d", number);
     }
 
-    static String resetChangesetCounter(Path counterFile) throws IOException {
-        int newNumber = 1;
-        Files.writeString(counterFile, Long.toString(newNumber), StandardCharsets.UTF_8,
+    static void resetChangesetCounter(Path counterFile) throws IOException {
+        Files.writeString(counterFile, "1", StandardCharsets.UTF_8,
                 StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-        return String.format("%02d", newNumber);
     }
 
     static String column(String name, String csvDataType, String notNull, boolean isIdentifier) {
