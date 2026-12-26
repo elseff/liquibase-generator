@@ -1,5 +1,7 @@
 package model;
 
+import model.mapper.TypeMapper;
+
 public class XmlColumn {
     private final String tableName;
     private final String name;

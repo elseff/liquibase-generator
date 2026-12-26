@@ -1,4 +1,5 @@
 import model.*;
+import model.mapper.TypeMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
