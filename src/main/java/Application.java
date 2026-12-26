@@ -1,22 +1,18 @@
 import model.*;
 import model.mapper.TypeMapper;
+import utils.CsvUtils;
+import utils.FileUtils;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class Application {
 
     private static final Path COUNTER_FILE = Path.of("src/main/resources/changeset-counter.txt");
-    private static final TypeMapper TYPE_MAPPER = new TypeMapper();
-
-    public static final Set<String> COLUMN_NAME_MAPPINGS = Set.of("параметр", "имяатрибутавбд", "атрибут");
-    public static final Set<String> DATATYPE_MAPPINGS = Set.of("datatype", "типданных", "тип");
-    public static final Set<String> NOT_NULL_MAPPINGS = Set.of("об.", "обязательность", "notnull", "об");
+    private static FileUtils FILE_UTILS = new FileUtils();
 
     public static void main(String[] args) throws IOException {
 
@@ -28,18 +24,18 @@ public class Application {
         Path outputDirectory = Path.of(outputDirectoryOption);
 
         if (AppOptions.isCleanOutputDirectory()) {
-            cleanDirectory(outputDirectory);
+            FILE_UTILS.cleanDirectory(outputDirectory);
         }
-        boolean resetChangesetCounter = AppOptions.isResetChangesetCounter();
-        if (resetChangesetCounter) {
-            resetChangesetCounter(COUNTER_FILE);
+        ChangesetCounter counter = new ChangesetCounter(COUNTER_FILE);
+        if (AppOptions.isResetChangesetCounter()) {
+            counter.reset();
         }
         OutputMode outputMode = AppOptions.getOutputMode();
         exitOnFail(outputMode == null, "please enter valid output mode");
         String taskName = AppOptions.getTaskName();
         exitOnFail(taskName == null || taskName.isEmpty(), "please enter valid task name");
 
-        List<String> csvFiles = findCsvFiles(inputDirectory);
+        List<String> csvFiles = FILE_UTILS.findCsvFiles(inputDirectory);
         if (csvFiles.isEmpty()) {
             System.out.println("there is no files to process");
             return;
@@ -57,9 +53,10 @@ public class Application {
             selectedFiles = List.of(csvFile);
         }
 
+        ChangesetBuilder changesetBuilder = new ChangesetBuilder(counter, new XmlColumnBuilder(new TypeMapper()), new CsvUtils());
         List<Changeset> changesets = new ArrayList<>();
         for (String csvFile : selectedFiles) {
-            changesets.add(buildCreateTableChangeset(inputDirectory, csvFile, taskName));
+            changesets.add(changesetBuilder.buildCreateTable(inputDirectory, csvFile, taskName));
         }
 
         Files.createDirectories(outputDirectory);
@@ -78,108 +75,6 @@ public class Application {
                 Files.writeString(out, cs.getXml(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
                 System.out.println("Создан " + out);
             }
-        }
-    }
-
-    /**
-     * Генерирует changeset для одного CSV-файла.
-     */
-    static Changeset buildCreateTableChangeset(Path directory, String csvFile, String taskName) throws IOException {
-        String table = csvFile.split("\\.")[0];
-        if (table == null || table.isEmpty()) {
-            System.err.println("Please enter a valid table name");
-            System.exit(1);
-        }
-        boolean isSplitCsvFileNameBySpace = AppOptions.isSplitCsvFilenameBySpace();
-        if (isSplitCsvFileNameBySpace) {
-            String[] splitParts = table.split(" ");
-            table = splitParts[splitParts.length - 1].replaceAll("[()]", "");
-        }
-        boolean isResultTableLowerCase = AppOptions.isResultTableLowerCase();
-        if (isResultTableLowerCase) {
-            table = table.toLowerCase();
-        }
-        String number = nextChangesetNumber(COUNTER_FILE);
-
-        String text = Files.readString(directory.resolve(csvFile), StandardCharsets.UTF_8).replace("\uFEFF", "");
-        List<List<String>> rows = parse(text);
-        if (rows == null || rows.isEmpty()) {
-            throw new IllegalArgumentException("пустые rows");
-        }
-        List<String> header = rows.get(0);
-        int nameIndex = -1;
-        int dataTypeIndex = -1;
-        int notNullColumnIndex = -1;
-        for (int i = 0; i < header.size(); i++) {
-            String columnName = header.get(i).toLowerCase().replace(" ", "");
-            if (COLUMN_NAME_MAPPINGS.contains(columnName)) {
-                nameIndex = i;
-            } else if (DATATYPE_MAPPINGS.contains(columnName)) {
-                dataTypeIndex = i;
-            } else if (NOT_NULL_MAPPINGS.contains(columnName)) {
-                notNullColumnIndex = i;
-            }
-        }
-        exitOnFail(Arrays.asList(nameIndex, dataTypeIndex, notNullColumnIndex).contains(-1),
-                String.format("не удалось определить колонки in file %s", csvFile));
-
-        List<XmlColumn> xmlColumns = new ArrayList<>();
-        for (List<String> row : rows.subList(1, rows.size())) {
-            if (row.size() < 3) throw new IllegalArgumentException("Мало полей в строке: " + row);
-            String name = row.get(nameIndex);
-            String dataType = row.get(dataTypeIndex);
-            String notNull = row.get(notNullColumnIndex);
-            xmlColumns.add(generateXmlColumn(table, name, dataType, notNull));
-        }
-        String resultColumnsStr = xmlColumns.stream()
-                .map(XmlColumn::getXmlText)
-                .collect(Collectors.joining());
-
-        String resultXml = Templates.CREATE_TABLE_XML_TEMPLATE
-                .replace("{taskName}", escape(taskName))
-                .replace("{number}", number)
-                .replace("{columns}", resultColumnsStr)
-                .replace("{table}", escape(table));
-
-        String id = "%s.%s".formatted(taskName, number);
-
-        return new Changeset(ChangesetType.CREATE_TABLE, id, table, number, resultXml, null); // FIXME depends
-    }
-
-    private static Changeset buildForeignkeyChangeset(String taskName, String number) {
-
-        String id = "%s.%s".formatted(taskName, number);
-        return new Changeset(ChangesetType.ADD_FOREIGN_KEY, id, null, null, null, null);
-    }
-
-    /**
-     * Удаляет всё содержимое директории, если она существует.
-     */
-    static void cleanDirectory(Path dir) throws IOException {
-        if (!Files.exists(dir)) {
-            return;
-        }
-        try (var stream = Files.walk(dir)) {
-            List<Path> paths = stream.sorted((a, b) -> b.compareTo(a)).toList();
-            for (Path path : paths) {
-                if (!path.equals(dir)) {
-                    Files.deleteIfExists(path);
-                }
-            }
-        }
-        System.out.println("Директория очищена: " + dir);
-    }
-
-    /**
-     * Ищет файлы с расширением .csv
-     */
-    static List<String> findCsvFiles(Path directory) throws IOException {
-        try (var stream = Files.list(directory)) {
-            return stream
-                    .filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv"))
-                    .map(p -> p.getFileName().toString())
-                    .toList();
         }
     }
 
@@ -214,97 +109,7 @@ public class Application {
         }
     }
 
-    /**
-     * Читает номер changeset из файла счётчика и сохраняет обратно number + 1.
-     */
-    static String nextChangesetNumber(Path counterFile) throws IOException {
-        long number = Long.parseLong(Files.readString(counterFile, StandardCharsets.UTF_8).trim());
-        Files.writeString(counterFile, Long.toString(number + 1), StandardCharsets.UTF_8,
-                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-        return String.format("%02d", number);
-    }
-
-    static void resetChangesetCounter(Path counterFile) throws IOException {
-        Files.writeString(counterFile, "1", StandardCharsets.UTF_8,
-                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-    }
-
-    static XmlColumn generateXmlColumn(String tableName, String csvColumnName, String csvDataType, String csvNotNull) {
-        TypeMapper.XmlDataType dataType = TYPE_MAPPER.map(csvDataType);
-
-        StringBuilder resultXmlBuilder = new StringBuilder();
-        if (dataType.comment() != null) {
-            resultXmlBuilder.append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", dataType.comment()));
-        }
-        CsvColumnType columnType = defineColumnType(csvColumnName, csvDataType);
-        boolean nullable = defineNullable(csvNotNull);
-        if (CsvColumnType.PK.equals(columnType)) {
-            resultXmlBuilder.append(Templates.PRIMARY_KEY_XML_COLUMN_TEMPLATE);
-        } else {
-            if (nullable) {
-                resultXmlBuilder.append(Templates.NULLABLE_XML_COLUMN_TEMPLATE);
-            } else {
-                resultXmlBuilder.append(Templates.NOT_NULLABLE_XML_COLUMN_TEMPLATE);
-            }
-        }
-
-        String resultXml = resultXmlBuilder.toString()
-                .replace("{columnName}", escape(csvColumnName))
-                .replace("{columnType}", dataType.placeholder())
-                .replace("{tableName}", tableName);
-
-        return new XmlColumn(tableName, csvColumnName, dataType, nullable, columnType, resultXml);
-    }
-
-    private static boolean defineNullable(String csvNotNull) {
-        return csvNotNull.equalsIgnoreCase("false") || csvNotNull.equalsIgnoreCase("нет");
-    }
-
-    private static CsvColumnType defineColumnType(String csvColumnName, String csvDataType) {
-        if (csvColumnName.equalsIgnoreCase("id") || csvColumnName.equalsIgnoreCase("global_id")) {
-            return CsvColumnType.PK;
-        }
-        if (csvDataType.contains("fk")) {
-            return CsvColumnType.FK;
-        }
-        return CsvColumnType.REGULAR;
-    }
-
-    static List<List<String>> parse(String text) {
-        List<List<String>> rows = new ArrayList<>();
-        List<String> row = new ArrayList<>();
-        StringBuilder field = new StringBuilder();
-        boolean quoted = false;
-        String s = text + "\n";
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '"') {
-                if (quoted && i + 1 < s.length() && s.charAt(i + 1) == '"') {
-                    field.append('"');
-                    i++;
-                } else {
-                    quoted = !quoted;
-                }
-            } else if (!quoted && (c == ';' || c == '\n')) {
-                row.add(field.toString().trim());
-                field.setLength(0);
-                if (c == '\n') {
-                    if (row.stream().anyMatch(v -> !v.isEmpty())) rows.add(row);
-                    row = new ArrayList<>();
-                }
-            } else {
-                field.append(c);
-            }
-        }
-        if (quoted) throw new IllegalArgumentException("Незакрытая кавычка в CSV");
-        return rows;
-    }
-
-    static String escape(String v) {
-        return v.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;");
-    }
-
-    private static void exitOnFail(boolean condition, String message) {
+    static void exitOnFail(boolean condition, String message) {
         if (condition) {
             System.err.println(message);
             System.exit(1);
