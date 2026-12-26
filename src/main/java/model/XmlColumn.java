@@ -1,3 +1,5 @@
+package model;
+
 public class XmlColumn {
     private final String tableName;
     private final String name;

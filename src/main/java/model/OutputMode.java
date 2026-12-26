@@ -1,3 +1,5 @@
+package model;
+
 /**
  * Режим вывода changesets.
  *
