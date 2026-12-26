@@ -31,7 +31,7 @@
 | `src/main/java/Application.java` | Точка входа: обход CSV, разбор файла, сборка changeset, запись вывода |
 | `src/main/java/AppOptions.java` | Чтение настроек из `application.yaml` (построчно, `ключ: значение`) |
 | `src/main/java/Templates.java` | Текстовые блоки XML-шаблонов (changeset, колонки, FIXME) |
-| `src/main/java/TypeMapper.java` | Расширяемый маппинг CSV-типов в плейсхолдеры Liquibase (правила на regex) |
+| `src/main/java/model.mapper.TypeMapper.java` | Расширяемый маппинг CSV-типов в плейсхолдеры Liquibase (правила на regex) |
 | `src/main/java/model/Changeset.java` | Модель changeset'а (type, id, таблица, номер, xml, dependsOn) |
 | `src/main/java/model/XmlColumn.java` | Модель колонки (имя, тип, nullable, CsvColumnType, готовый XML) |
 | `src/main/java/model/CsvColumnType.java` | `PK`, `FK`, `REGULAR` |
@@ -42,7 +42,7 @@
 | `input/`, `output/` | Рабочие каталоги CSV и результатов (создаются вручную/при запуске, в `.gitignore`) |
 | `.gitignore` | Исключает `target/`, файлы IDE, `/input`, `/output`, `changeset-counter.txt` |
 
-Классы `Application`, `AppOptions`, `Templates`, `TypeMapper` лежат в **дефолтном пакете**
+Классы `Application`, `AppOptions`, `Templates`, `model.mapper.TypeMapper` лежат в **дефолтном пакете**
 (без `package`), модели — в пакете `model`.
 
 ## Как это работает
@@ -93,7 +93,7 @@
 обрабатывается `split_csv_filename_by_space` и `result_table_lower_case`.
 В режиме `SEPARATE_FILES` имя файла результата — `{ChangesetType}_{table}.xml`.
 
-### Маппинг типов CSV → Liquibase (`TypeMapper`)
+### Маппинг типов CSV → Liquibase (`model.mapper.TypeMapper`)
 
 Тип нормализуется в UPPER (пробелы **не** удаляются, несмотря на текст Javadoc), правила
 применяются по порядку до первого совпадения. Правила с `{size}` должны стоять выше точных.
@@ -113,9 +113,11 @@
 Если в ячейке типа несколько строк, берётся первая строка, не содержащая `pk`/`fk`.
 FIXME выводится XML-комментарием перед колонкой.
 
-Расширение маппинга — новая строка в `TypeMapper.DEFAULT_RULES`:
+Расширение маппинга — новая строка в `model.mapper.TypeMapper.DEFAULT_RULES`:
 
 ```java
+import model.mapper.TypeMapper;
+
 private static final List<Rule> DEFAULT_RULES = List.of(
         // ... существующие правила ...
         TypeMapper.rule("decimal.type", null, "DECIMAL", "NUMERIC"),
@@ -124,7 +126,7 @@ private static final List<Rule> DEFAULT_RULES = List.of(
 );
 ```
 
-Конструктор `TypeMapper(List<Rule>)` позволяет передать свой набор правил.
+Конструктор `model.mapper.TypeMapper(List<Rule>)` позволяет передать свой набор правил.
 
 ### Типы колонок (`defineColumnType`)
 
@@ -171,13 +173,13 @@ java -cp target/classes Application
 ### Тестирование
 
 Тестов нет, каталога `src/test` нет. TODO: добавить модульные тесты для `parse()`,
-`TypeMapper.map()`, `defineColumnType()`/`defineNullable()` и `escape()`.
+`model.mapper.TypeMapper.map()`, `defineColumnType()`/`defineNullable()` и `escape()`.
 
 ## Правила разработки
 
 - **Стиль кода:** Java 17 — текстовые блоки (`"""`) для XML-шаблонов, `record` для
-  `TypeMapper.Rule`/`XmlDataType`, `.formatted(...)`, `var` в локальных переменных.
-- **Javadoc:** есть у публичных классов и методов (`AppOptions`, `TypeMapper`,
+  `model.mapper.TypeMapper.Rule`/`XmlDataType`, `.formatted(...)`, `var` в локальных переменных.
+- **Javadoc:** есть у публичных классов и методов (`AppOptions`, `model.mapper.TypeMapper`,
   `OutputMode`, часть методов `Application`); в моделях отсутствует.
 - **Язык сообщений:** смешанный — сообщения об ошибках настроек на английском
   (`please enter valid input directory`), сообщения о результате и ошибки данных на русском
