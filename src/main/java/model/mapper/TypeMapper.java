@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
  *   <li>{@code bigint} → {@code bigint.type}</li>
  *   <li>{@code varchar} → {@code varchar.2000.type} + FIXME о проверке длины</li>
  *   <li>{@code varchar (20)} → {@code varchar.20.type}</li>
+ *   <li>{@code numeric (10, 2)} / {@code number (10, 2)} → {@code numeric.10.2.type}</li>
  *   <li>{@code bigint PK} → {@code bigint.type} + FIXME о проверке типа</li>
  *   <li>{@code bigint FK (table.id)} → {@code bigint.type} + FIXME о FK</li>
  * </ul>
@@ -23,6 +24,10 @@ public final class TypeMapper {
 
     /** Длина в скобках: {@code (20)}, {@code ( 20 )}. */
     private static final Pattern SIZE_PATTERN = Pattern.compile("\\(\\s*(\\d+)\\s*\\)");
+
+    /** Точность и масштаб в скобках: {@code (10,2)}, {@code ( 10 , 2 )}. */
+    private static final Pattern PRECISION_SCALE_PATTERN =
+            Pattern.compile("\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)");
 
     /**
      * Маппит тип из CSV в плейсхолдер Liquibase.
@@ -42,6 +47,14 @@ public final class TypeMapper {
                 return new XmlDataType("varchar." + matcher.group(1) + ".type", null);
             }
             return new XmlDataType("varchar.2000.type", "проверить длину, в CSV: " + original);
+        }
+
+        if (base.equals("NUMBER") || base.equals("NUMERIC")) {
+            Matcher matcher = PRECISION_SCALE_PATTERN.matcher(upper);
+            if (matcher.find()) {
+                return new XmlDataType(
+                        "numeric." + matcher.group(1) + "." + matcher.group(2) + ".type", null);
+            }
         }
 
         String placeholder = switch (base) {
