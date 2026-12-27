@@ -1,6 +1,5 @@
 package model.mapper;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -8,128 +7,90 @@ import java.util.regex.Pattern;
 /**
  * Сопоставление типа из CSV с Liquibase-плейсхолдером.
  *
- * <p>Маппинг описан списком правил {@link #DEFAULT_RULES}: каждое правило связывает
- * регулярное выражение по нормализованному CSV-типу (UPPER, без пробелов) с плейсхолдером
- * и, при необходимости, FIXME-комментарием. Несколько имён из CSV могут указывать на один
- * тип — их просто перечисляют в правиле.</p>
- *
- * <p>Примеры:</p>
+ * <p>Поддерживаются форматы:</p>
  * <ul>
- *   <li>{@code INT}, {@code INTEGER} → {@code integer.type}</li>
- *   <li>{@code STRING (10)} → {@code varchar.10.type} (длина берётся из CSV)</li>
- *   <li>{@code STRING} → {@code varchar.2000.type} + FIXME о проверке длины</li>
- *   <li>{@code NUMBER (19)} → {@code bigint.type} + FIXME о проверке BIGINT</li>
+ *   <li>{@code bigint} → {@code bigint.type}</li>
+ *   <li>{@code varchar} → {@code varchar.2000.type} + FIXME о проверке длины</li>
+ *   <li>{@code varchar (20)} → {@code varchar.20.type}</li>
+ *   <li>{@code bigint PK} → {@code bigint.type} + FIXME о проверке типа</li>
+ *   <li>{@code bigint FK (table.id)} → {@code bigint.type} + FIXME о FK</li>
  * </ul>
- *
- * <p>Расширение — одна строка в {@link #DEFAULT_RULES} (или свой список правил в конструкторе):</p>
- * <pre>
- *   rule("decimal.type", null, "DECIMAL", "NUMERIC"),
- *   rule("char.{size}.type", null, "CHAR"),
- *   rule("clob.type", "проверить CLOB, в CSV: {csvType}", "TEXT"),
- * </pre>
  */
 public final class TypeMapper {
 
-    /** Плейсхолдер для типа, не описанного ни одним правилом. */
+    /** Плейсхолдер для типа, который не удалось распознать. */
     private static final String UNKNOWN_PLACEHOLDER = "FIXME.type";
 
-    /**
-     * Правила маппинга по умолчанию. Порядок не важен: применяется первое совпадение,
-     * поэтому правила с параметром ({@code STRING (40)}) стоит держать выше точных.
-     */
-    private static final List<Rule> DEFAULT_RULES = List.of(
-            ruleWithSize("varchar.{size}.type", null, "STRING", "VARCHAR"),
-            rule("varchar.2000.type", "проверить длину, в CSV: {csvType}", "STRING", "VARCHAR"),
-            ruleWithSize("integer.type", null, "INT", "INTEGER"),
-            rule("integer.type", null, "INT", "INTEGER"),
-            ruleWithSize("bigint.type", "проверить BIGINT, в CSV: {csvType}", "NUMBER", "BIGINT"),
-            rule("bigint.type", "проверить BIGINT, в CSV: {csvType}", "NUMBER", "BIGINT", "LONG"),
-            rule("boolean.type", null, "FLAG", "BOOLEAN", "BOOL", "FLAG(BOOLEAN)"),
-            rule("date.type", null, "DATE", "DATA"),
-            rule("text.type", null, "TEXT"),
-            rule("timestamp.type", null, "DATETIME", "TIMESTAMP")
-    );
-
-    private final List<Rule> rules;
-
-    /** Маппер с правилами по умолчанию. */
-    public TypeMapper() {
-        this(DEFAULT_RULES);
-    }
-
-    /**
-     * Маппер со своим набором правил.
-     *
-     * @param rules правила маппинга, применяются по порядку до первого совпадения
-     */
-    public TypeMapper(List<Rule> rules) {
-        this.rules = List.copyOf(rules);
-    }
+    /** Длина в скобках: {@code (20)}, {@code ( 20 )}. */
+    private static final Pattern SIZE_PATTERN = Pattern.compile("\\(\\s*(\\d+)\\s*\\)");
 
     /**
      * Маппит тип из CSV в плейсхолдер Liquibase.
      *
-     * @param csvType тип из CSV, например {@code STRING (40)}
+     * @param csvType тип из CSV, например {@code varchar (20)}
      * @return плейсхолдер и необязательный FIXME-комментарий
      */
     public XmlDataType map(String csvType) {
-        String normalized = normalize(csvType);
-        if (normalized.toLowerCase().contains("\n")){
-            String[] splitParts = normalized.split("\n");
-            int columnNameIndex = -1;
-            for (int i = 0; i < splitParts.length; i++) {
-                String splitPart = splitParts[i].toLowerCase();
-                if (splitPart.contains("pk") || splitPart.contains("fk")) {
-                    continue;
-                }
-                columnNameIndex = i;
-                break;
+        String original = firstTypeLine(csvType);
+        String upper = original.toUpperCase(Locale.ROOT);
+        // Базовый тип — до первого пробела или скобки.
+        String base = upper.split("[\\s(]", 2)[0];
+
+        if (base.equals("STRING") || base.equals("VARCHAR")) {
+            Matcher matcher = SIZE_PATTERN.matcher(upper);
+            if (matcher.find()) {
+                return new XmlDataType("varchar." + matcher.group(1) + ".type", null);
             }
-            normalized = splitParts[columnNameIndex];
+            return new XmlDataType("varchar.2000.type", "проверить длину, в CSV: " + original);
         }
-        for (Rule rule : rules) {
-            Matcher matcher = rule.pattern().matcher(normalized);
-            if (matcher.matches()) {
-                return rule.apply(csvType == null ? "" : csvType.trim(), matcher);
-            }
+
+        String placeholder = switch (base) {
+            case "INT", "INTEGER" -> "integer.type";
+            case "NUMBER", "BIGINT", "LONG" -> "bigint.type";
+            case "FLAG", "BOOLEAN", "BOOL" -> "boolean.type";
+            case "DATE", "DATA" -> "date.type";
+            case "TEXT" -> "text.type";
+            case "DATETIME", "TIMESTAMP" -> "timestamp.type";
+            default -> null;
+        };
+
+        if (placeholder == null) {
+            return new XmlDataType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + original);
         }
-        return new XmlDataType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + csvType.split("\n")[0]);
+
+        String comment = null;
+        if (upper.contains("FK")) {
+            comment = "это FK, проверить тип, в CSV: " + original;
+        } else if (upper.contains("PK")) {
+            comment = "проверить тип, в CSV: " + original;
+        }
+        return new XmlDataType(placeholder, comment);
     }
 
     /**
-     * Правило для точного совпадения с типами из CSV.
-     *
-     * @param placeholder плейсхолдер, например {@code integer.type}
-     * @param comment     шаблон FIXME-комментария или {@code null}, если комментарий не нужен
-     * @param csvTypes    имена типа из CSV, все указывают на один плейсхолдер
+     * Берёт строку с самим типом. В многострочных ячейках пропускает строки,
+     * описывающие PK/FK, и возвращает первую «чистую» строку.
      */
-    public static Rule rule(String placeholder, String comment, String... csvTypes) {
-        return new Rule(Pattern.compile("^(?:" + alternatives(csvTypes) + ")$"), placeholder, comment);
-    }
-
-    /**
-     * Правило для типа с параметром: {@code {size}} в плейсхолдере берётся из CSV.
-     *
-     * @param placeholder плейсхолдер с {@code {size}}, например {@code varchar.{size}.type}
-     * @param comment     шаблон FIXME-комментария или {@code null}
-     * @param csvTypes    имена типа из CSV, к которым добавляется длина, например {@code STRING (40)}
-     */
-    public static Rule ruleWithSize(String placeholder, String comment, String... csvTypes) {
-        return new Rule(Pattern.compile("^(?:" + alternatives(csvTypes) + ")\\((\\d+)\\)$"), placeholder, comment);
-    }
-
-    private static String alternatives(String... csvTypes) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < csvTypes.length; i++) {
-            if (i > 0) sb.append('|');
-            sb.append(Pattern.quote(normalize(csvTypes[i])));
+    private static String firstTypeLine(String csvType) {
+        if (csvType == null) {
+            return "";
         }
-        return sb.toString();
-    }
-
-    /** Приводит тип к сравнимому виду: UPPER, без пробелов. */
-    private static String normalize(String csvType) {
-        return csvType == null ? "" : csvType.toUpperCase(Locale.ROOT);
+        String[] lines = csvType.split("\\R");
+        if (lines.length == 1) {
+            return lines[0].trim();
+        }
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            if (lower.contains("pk") || lower.contains("fk")) {
+                continue;
+            }
+            return trimmed;
+        }
+        return lines[0].trim();
     }
 
     /**
@@ -139,22 +100,5 @@ public final class TypeMapper {
      * @param comment     FIXME-комментарий или {@code null}
      */
     public record XmlDataType(String placeholder, String comment) {
-    }
-
-    /**
-     * Правило маппинга одного CSV-типа.
-     *
-     * @param pattern     регулярное выражение по нормализованному CSV-типу
-     * @param placeholder плейсхолдер; {@code {size}} заменяется на первую группу совпадения
-     * @param comment     шаблон FIXME-комментария; {@code {csvType}} — исходный тип; {@code null} — без комментария
-     */
-    public record Rule(Pattern pattern, String placeholder, String comment) {
-
-        XmlDataType apply(String originalType, Matcher matcher) {
-            String size = matcher.groupCount() > 0 && matcher.group(1) != null ? matcher.group(1) : "";
-            String placeholder = this.placeholder.replace("{size}", size);
-            String comment = this.comment == null ? null : this.comment.replace("{csvType}", originalType.replace("\n"," "));
-            return new XmlDataType(placeholder, comment);
-        }
     }
 }
