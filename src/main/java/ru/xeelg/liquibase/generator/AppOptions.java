@@ -1,4 +1,7 @@
-import model.OutputMode;
+package ru.xeelg.liquibase.generator;
+
+import ru.xeelg.liquibase.generator.model.OutputMode;
+import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,17 +15,15 @@ import java.util.Locale;
  * <p>Конфигурация читается построчно: значение — это текст после первого вхождения
  * {@code ключ:} в строке, внешние кавычки по желанию снимаются.</p>
  */
-public final class AppOptions {
+@Component
+public class AppOptions {
 
-    private static final Path CONFIG_FILE = Path.of("src/main/resources/application.yaml");
-
-    private AppOptions() {
-    }
+    private final Path CONFIG_FILE = Path.of("src/main/resources/application.yaml");
 
     /**
      * Читает настройку output_mode из YAML-конфигурации.
      */
-    public static OutputMode getOutputMode() throws IOException {
+    public OutputMode getOutputMode() throws IOException {
         String value = readOption("output_mode");
         if (value == null || value.isEmpty()) {
             return OutputMode.ONE_FILE;
@@ -30,48 +31,48 @@ public final class AppOptions {
         try {
             return OutputMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-           return null;
+            return null;
         }
     }
 
     /**
      * Читает boolean-настройку clean_output_directory из YAML-конфигурации.
      */
-    public static boolean isCleanOutputDirectory() throws IOException {
+    public boolean isCleanOutputDirectory() throws IOException {
         return readOptionBool("clean_output_directory");
     }
 
     /**
      * Читает строковую настройку task_name из YAML-конфигурации.
      */
-    public static String getTaskName() throws IOException {
+    public String getTaskName() throws IOException {
         return readOption("task_name");
     }
 
     /**
      * Читает boolean-настройку generate_multiplle_files из YAML-конфигурации.
      */
-    public static boolean isGenerateMultipleFiles() throws IOException {
+    public boolean isGenerateMultipleFiles() throws IOException {
         return readOptionBool("generate_multiplle_files");
     }
 
-    public static boolean isResultTableLowerCase() throws IOException {
+    public boolean isResultTableLowerCase() throws IOException {
         return readOptionBool("result_table_lower_case");
     }
 
-    public static boolean isSplitCsvFilenameBySpace() throws IOException {
+    public boolean isSplitCsvFilenameBySpace() throws IOException {
         return readOptionBool("split_csv_filename_by_space");
     }
 
-    public static boolean isResetChangesetCounter() throws IOException {
+    public boolean isResetChangesetCounter() throws IOException {
         return readOptionBool("reset_changeset_counter");
     }
 
-    public static boolean readOptionBool(String key) throws IOException {
+    public boolean readOptionBool(String key) throws IOException {
         return Boolean.parseBoolean(readOption(key));
     }
 
-    public static String readOption(String key) throws IOException {
+    public String readOption(String key) throws IOException {
         String prefix = key + ":";
         for (String line : Files.readAllLines(CONFIG_FILE, StandardCharsets.UTF_8)) {
             String trimmed = line.trim();

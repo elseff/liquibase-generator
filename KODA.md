@@ -20,7 +20,7 @@
 - **Сборка:** Maven (`pom.xml`)
 - **Группа/артефакт:** `ru.xeelg:liquibase-generator:1.0-SNAPSHOT`
 - **Зависимости:** отсутствуют (только JDK-стандартная библиотека)
-- **Конфигурация:** собственный построчный парсер YAML (без SnakeYAML), класс `AppOptions`
+- **Конфигурация:** собственный построчный парсер YAML (без SnakeYAML), класс `ru.xeelg.liquibase.generator.AppOptions`
 - **Тесты:** каталога `src/test` нет вовсе, тестов нет
 
 ## Структура каталога
@@ -28,28 +28,28 @@
 | Путь | Назначение |
 |------|-----------|
 | `pom.xml` | Конфигурация Maven (Java 17, UTF-8, без плагинов и зависимостей) |
-| `src/main/java/Application.java` | Точка входа: обход CSV, разбор файла, сборка changeset, запись вывода |
-| `src/main/java/AppOptions.java` | Чтение настроек из `application.yaml` (построчно, `ключ: значение`) |
-| `src/main/java/Templates.java` | Текстовые блоки XML-шаблонов (changeset, колонки, FIXME) |
-| `src/main/java/model.mapper.TypeMapper.java` | Расширяемый маппинг CSV-типов в плейсхолдеры Liquibase (правила на regex) |
-| `src/main/java/model/Changeset.java` | Модель changeset'а (type, id, таблица, номер, xml, dependsOn) |
-| `src/main/java/model/XmlColumn.java` | Модель колонки (имя, тип, nullable, CsvColumnType, готовый XML) |
-| `src/main/java/model/CsvColumnType.java` | `PK`, `FK`, `REGULAR` |
-| `src/main/java/model/ChangesetType.java` | `CREATE_TABLE`, `ADD_FOREIGN_KEY` (FK пока не генерируется) |
-| `src/main/java/model/OutputMode.java` | `ONE_FILE`, `SEPARATE_FILES` |
+| `src/main/java/ru.xeelg.liquibase.generator.Application.java` | Точка входа: обход CSV, разбор файла, сборка changeset, запись вывода |
+| `src/main/java/ru.xeelg.liquibase.generator.AppOptions.java` | Чтение настроек из `application.yaml` (построчно, `ключ: значение`) |
+| `src/main/java/ru.xeelg.liquibase.generator.Templates.java` | Текстовые блоки XML-шаблонов (changeset, колонки, FIXME) |
+| `src/main/java/ru.xeelg.liquibase.generator.model.mapper.TypeMapper.java` | Расширяемый маппинг CSV-типов в плейсхолдеры Liquibase (правила на regex) |
+| `src/main/java/ru.xeelg.liquibase.generator.model/Changeset.java` | Модель changeset'а (type, id, таблица, номер, xml, dependsOn) |
+| `src/main/java/ru.xeelg.liquibase.generator.model/XmlColumn.java` | Модель колонки (имя, тип, nullable, CsvColumnType, готовый XML) |
+| `src/main/java/ru.xeelg.liquibase.generator.model/CsvColumnType.java` | `PK`, `FK`, `REGULAR` |
+| `src/main/java/ru.xeelg.liquibase.generator.model/ChangesetType.java` | `CREATE_TABLE`, `ADD_FOREIGN_KEY` (FK пока не генерируется) |
+| `src/main/java/ru.xeelg.liquibase.generator.model/OutputMode.java` | `ONE_FILE`, `SEPARATE_FILES` |
 | `src/main/resources/application.yaml` | Основная конфигурация запуска |
 | `src/main/resources/changeset-counter.txt` | Счётчик номеров changeset'ов (в `.gitignore`) |
 | `input/`, `output/` | Рабочие каталоги CSV и результатов (создаются вручную/при запуске, в `.gitignore`) |
 | `.gitignore` | Исключает `target/`, файлы IDE, `/input`, `/output`, `changeset-counter.txt` |
 
-Классы `Application`, `AppOptions`, `Templates`, `model.mapper.TypeMapper` лежат в **дефолтном пакете**
-(без `package`), модели — в пакете `model`.
+Классы `ru.xeelg.liquibase.generator.Application`, `ru.xeelg.liquibase.generator.AppOptions`, `ru.xeelg.liquibase.generator.Templates`, `ru.xeelg.liquibase.generator.model.mapper.TypeMapper` лежат в **дефолтном пакете**
+(без `package`), модели — в пакете `ru.xeelg.liquibase.generator.model`.
 
 ## Как это работает
 
 ### Конфигурация (`src/main/resources/application.yaml`)
 
-Читается `AppOptions.readOption()`: ищется строка, начинающаяся с `ключ:`, значение — текст
+Читается `ru.xeelg.liquibase.generator.AppOptions.readOption()`: ищется строка, начинающаяся с `ключ:`, значение — текст
 после двоеточия, внешние кавычки снимаются. Отсутствующий ключ → `null` (для boolean → `false`).
 
 | Ключ | Значение по умолчанию | Назначение |
@@ -93,7 +93,7 @@
 обрабатывается `split_csv_filename_by_space` и `result_table_lower_case`.
 В режиме `SEPARATE_FILES` имя файла результата — `{ChangesetType}_{table}.xml`.
 
-### Маппинг типов CSV → Liquibase (`model.mapper.TypeMapper`)
+### Маппинг типов CSV → Liquibase (`ru.xeelg.liquibase.generator.model.mapper.TypeMapper`)
 
 Тип нормализуется в UPPER (пробелы **не** удаляются, несмотря на текст Javadoc), правила
 применяются по порядку до первого совпадения. Правила с `{size}` должны стоять выше точных.
@@ -113,10 +113,10 @@
 Если в ячейке типа несколько строк, берётся первая строка, не содержащая `pk`/`fk`.
 FIXME выводится XML-комментарием перед колонкой.
 
-Расширение маппинга — новая строка в `model.mapper.TypeMapper.DEFAULT_RULES`:
+Расширение маппинга — новая строка в `ru.xeelg.liquibase.generator.model.mapper.TypeMapper.DEFAULT_RULES`:
 
 ```java
-import model.mapper.TypeMapper;
+import ru.xeelg.liquibase.generator.model.mapper.TypeMapper;
 
 private static final List<Rule> DEFAULT_RULES = List.of(
         // ... существующие правила ...
@@ -126,7 +126,7 @@ private static final List<Rule> DEFAULT_RULES = List.of(
 );
 ```
 
-Конструктор `model.mapper.TypeMapper(List<Rule>)` позволяет передать свой набор правил.
+Конструктор `ru.xeelg.liquibase.generator.model.mapper.TypeMapper(List<Rule>)` позволяет передать свой набор правил.
 
 ### Типы колонок (`defineColumnType`)
 
@@ -137,7 +137,7 @@ private static final List<Rule> DEFAULT_RULES = List.of(
 
 ### Генерируемый XML
 
-- Шаблон: `Templates.CREATE_TABLE_XML_TEMPLATE`.
+- Шаблон: `ru.xeelg.liquibase.generator.Templates.CREATE_TABLE_XML_TEMPLATE`.
 - `changeSet id="{task_name}.{number}" author="ktelabs"` + `<validCheckSum>1:any</validCheckSum>`.
 - `preConditions onFail="MARK_RAN"` с `<not><tableExists .../></not>`.
 - `createTable` с колонками из CSV, `rollback` с `dropTable`.
@@ -163,24 +163,24 @@ mvn compile
 
 ```bash
 mvn compile
-java -cp target/classes Application
+java -cp target/classes ru.xeelg.liquibase.generator.Application
 ```
 
-Запуск в IDE: `Application` → Run (рабочая директория — корень проекта).
+Запуск в IDE: `ru.xeelg.liquibase.generator.Application` → Run (рабочая директория — корень проекта).
 Если `generate_multiplle_files: false` и найдено несколько CSV, утилита выводит список
 и ждёт номер файла в консоли.
 
 ### Тестирование
 
 Тестов нет, каталога `src/test` нет. TODO: добавить модульные тесты для `parse()`,
-`model.mapper.TypeMapper.map()`, `defineColumnType()`/`defineNullable()` и `escape()`.
+`ru.xeelg.liquibase.generator.model.mapper.TypeMapper.map()`, `defineColumnType()`/`defineNullable()` и `escape()`.
 
 ## Правила разработки
 
 - **Стиль кода:** Java 17 — текстовые блоки (`"""`) для XML-шаблонов, `record` для
-  `model.mapper.TypeMapper.Rule`/`XmlDataType`, `.formatted(...)`, `var` в локальных переменных.
-- **Javadoc:** есть у публичных классов и методов (`AppOptions`, `model.mapper.TypeMapper`,
-  `OutputMode`, часть методов `Application`); в моделях отсутствует.
+  `ru.xeelg.liquibase.generator.model.mapper.TypeMapper.Rule`/`XmlDataType`, `.formatted(...)`, `var` в локальных переменных.
+- **Javadoc:** есть у публичных классов и методов (`ru.xeelg.liquibase.generator.AppOptions`, `ru.xeelg.liquibase.generator.model.mapper.TypeMapper`,
+  `OutputMode`, часть методов `ru.xeelg.liquibase.generator.Application`); в моделях отсутствует.
 - **Язык сообщений:** смешанный — сообщения об ошибках настроек на английском
   (`please enter valid input directory`), сообщения о результате и ошибки данных на русском
   (`Создан ...`, `Директория очищена:`, `не удалось определить колонки in file`).
@@ -193,10 +193,10 @@ java -cp target/classes Application
 
 ## Известные особенности и заготовки
 
-- `Application.buildForeignkeyChangeset(...)` — приватный метод-заготовка, нигде не вызывается;
+- `ru.xeelg.liquibase.generator.Application.buildForeignkeyChangeset(...)` — приватный метод-заготовка, нигде не вызывается;
   `Changeset.dependsOn` всегда `null` (в коде помечено `// FIXME depends`).
-- `Templates.XML_CHANGESET_TEMPLATE` дублирует `CREATE_TABLE_XML_TEMPLATE` и не используется.
-- `AppOptions` перечитывает файл конфига на каждый ключ (нет кэширования) — для текущего
+- `ru.xeelg.liquibase.generator.Templates.XML_CHANGESET_TEMPLATE` дублирует `CREATE_TABLE_XML_TEMPLATE` и не используется.
+- `ru.xeelg.liquibase.generator.AppOptions` перечитывает файл конфига на каждый ключ (нет кэширования) — для текущего
   размера файла это не проблема.
 - Версия Liquibase в шаблоне — `dbchangelog-3.8.xsd`.
 - Типы выносятся в плейсхолдеры `${...}` — предполагается `liquibase.properties`

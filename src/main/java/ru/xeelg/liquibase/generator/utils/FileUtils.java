@@ -1,4 +1,6 @@
-package utils;
+package ru.xeelg.liquibase.generator.utils;
+
+import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -7,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+@Component
 public class FileUtils {
 
     /**

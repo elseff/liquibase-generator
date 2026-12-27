@@ -1,3 +1,5 @@
+package ru.xeelg.liquibase.generator;
+
 public final class Templates {
 
     public static final String CHANGELOG_XML_TEMPLATE = """
@@ -68,5 +70,11 @@ public final class Templates {
                         <column name="{columnName}" type="${{columnType}}">
                             <constraints nullable="false" primaryKey="true" primaryKeyName="pk_{table}"/>
                         </column>
+            """;
+
+    public static final String PRE_CONDITIONS_XML_TEMPLATE  = """
+            <preConditions onFail="MARK_RAN">
+               {preConditions}
+            </preConditions>
             """;
 }

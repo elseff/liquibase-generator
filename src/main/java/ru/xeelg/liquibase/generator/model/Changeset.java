@@ -1,4 +1,4 @@
-package model;
+package ru.xeelg.liquibase.generator.model;
 
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

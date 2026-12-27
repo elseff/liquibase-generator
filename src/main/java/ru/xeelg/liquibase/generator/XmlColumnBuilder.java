@@ -1,21 +1,23 @@
-import model.CsvColumnType;
-import model.XmlColumn;
-import model.mapper.TypeMapper;
-import model.XmlDataType;
+package ru.xeelg.liquibase.generator;
+
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import ru.xeelg.liquibase.generator.model.CsvColumnType;
+import ru.xeelg.liquibase.generator.model.XmlColumn;
+import ru.xeelg.liquibase.generator.model.mapper.TypeMapper;
+import ru.xeelg.liquibase.generator.model.XmlDataType;
+import org.springframework.stereotype.Component;
 
 /**
  * Строит XML одной колонки таблицы по данным из CSV.
  */
+@Component
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class XmlColumnBuilder {
 
-    private final TypeMapper typeMapper;
-
-    /**
-     * @param typeMapper маппер типов CSV в плейсхолдеры Liquibase
-     */
-    public XmlColumnBuilder(TypeMapper typeMapper) {
-        this.typeMapper = typeMapper;
-    }
+    TypeMapper typeMapper;
 
     /**
      * Генерирует XML-фрагмент одной колонки.

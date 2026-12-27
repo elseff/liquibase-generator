@@ -1,8 +1,11 @@
-package utils;
+package ru.xeelg.liquibase.generator.utils;
+
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 
+@Component
 public class CsvUtils {
     public List<List<String>> parse(String text) {
         List<List<String>> rows = new ArrayList<>();

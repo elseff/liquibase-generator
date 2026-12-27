@@ -1,7 +1,13 @@
-import model.Changeset;
-import model.ChangesetType;
-import model.XmlColumn;
-import utils.CsvUtils;
+package ru.xeelg.liquibase.generator;
+
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import ru.xeelg.liquibase.generator.model.Changeset;
+import ru.xeelg.liquibase.generator.model.ChangesetType;
+import ru.xeelg.liquibase.generator.model.XmlColumn;
+import org.springframework.stereotype.Component;
+import ru.xeelg.liquibase.generator.utils.CsvUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,42 +22,35 @@ import java.util.stream.Collectors;
 /**
  * Строит changeset'ы по CSV-файлам.
  */
+@Component
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ChangesetBuilder {
 
-    public static final Set<String> COLUMN_NAME_MAPPINGS = Set.of("параметр", "имяатрибутавбд", "атрибут");
-    public static final Set<String> DATATYPE_MAPPINGS = Set.of("datatype", "типданных", "тип");
-    public static final Set<String> NOT_NULL_MAPPINGS = Set.of("об.", "обязательность", "notnull", "об");
+    private static final Set<String> COLUMN_NAME_MAPPINGS = Set.of("параметр", "имяатрибутавбд", "атрибут");
+    private static final Set<String> DATATYPE_MAPPINGS = Set.of("datatype", "типданных", "тип");
+    private static final Set<String> NOT_NULL_MAPPINGS = Set.of("об.", "обязательность", "notnull", "об");
 
-    private final ChangesetCounter counter;
-    private final XmlColumnBuilder columnBuilder;
-    private final CsvUtils csvUtils;
-
-    /**
-     * @param counter       счётчик номеров changeset'ов
-     * @param columnBuilder построитель колонок
-     * @param csvUtils      парсер CSV
-     */
-    public ChangesetBuilder(ChangesetCounter counter, XmlColumnBuilder columnBuilder, CsvUtils csvUtils) {
-        this.counter = counter;
-        this.columnBuilder = columnBuilder;
-        this.csvUtils = csvUtils;
-    }
+    AppOptions appOptions;
+    ChangesetCounter counter;
+    XmlColumnBuilder columnBuilder;
+    CsvUtils csvUtils;
 
     /**
      * Генерирует changeset для одного CSV-файла.
      */
-    Changeset buildCreateTable(Path directory, String csvFile, String taskName) throws IOException {
+    public Changeset buildCreateTable(Path directory, String csvFile, String taskName) throws IOException {
         String table = csvFile.split("\\.")[0];
         if (table == null || table.isEmpty()) {
             System.err.println("Please enter a valid table name");
             System.exit(1);
         }
-        boolean isSplitCsvFileNameBySpace = AppOptions.isSplitCsvFilenameBySpace();
+        boolean isSplitCsvFileNameBySpace = appOptions.isSplitCsvFilenameBySpace();
         if (isSplitCsvFileNameBySpace) {
             String[] splitParts = table.split(" ");
             table = splitParts[splitParts.length - 1].replaceAll("[()]", "");
         }
-        boolean isResultTableLowerCase = AppOptions.isResultTableLowerCase();
+        boolean isResultTableLowerCase = appOptions.isResultTableLowerCase();
         if (isResultTableLowerCase) {
             table = table.toLowerCase();
         }

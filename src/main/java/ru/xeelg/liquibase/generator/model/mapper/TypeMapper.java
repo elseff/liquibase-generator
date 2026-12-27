@@ -1,6 +1,7 @@
-package model.mapper;
+package ru.xeelg.liquibase.generator.model.mapper;
 
-import model.XmlDataType;
+import ru.xeelg.liquibase.generator.model.XmlDataType;
+import org.springframework.stereotype.Component;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -19,7 +20,8 @@ import java.util.regex.Pattern;
  *   <li>{@code bigint FK (table.id)} → {@code bigint.type} + FIXME о FK</li>
  * </ul>
  */
-public final class TypeMapper {
+@Component
+public class TypeMapper {
 
     /** Плейсхолдер для типа, который не удалось распознать. */
     private static final String UNKNOWN_PLACEHOLDER = "FIXME.type";
@@ -38,7 +40,7 @@ public final class TypeMapper {
      * @return плейсхолдер и необязательный FIXME-комментарий
      */
     public XmlDataType map(String csvType) {
-        String original = firstTypeLine(csvType);
+        String original = this.firstTypeLine(csvType);
         String upper = original.toUpperCase(Locale.ROOT);
         // Базовый тип — до первого пробела или скобки.
         String base = upper.split("[\\s(]", 2)[0];
@@ -86,7 +88,7 @@ public final class TypeMapper {
      * Берёт строку с самим типом. В многострочных ячейках пропускает строки,
      * описывающие PK/FK, и возвращает первую «чистую» строку.
      */
-    private static String firstTypeLine(String csvType) {
+    private String firstTypeLine(String csvType) {
         if (csvType == null) {
             return "";
         }
