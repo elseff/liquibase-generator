@@ -1,5 +1,7 @@
 package model.mapper;
 
+import model.XmlDataType;
+
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -104,14 +106,5 @@ public final class TypeMapper {
             return trimmed;
         }
         return lines[0].trim();
-    }
-
-    /**
-     * Результат маппинга.
-     *
-     * @param placeholder плейсхолдер типа, подставляется в {@code ${...}}
-     * @param comment     FIXME-комментарий или {@code null}
-     */
-    public record XmlDataType(String placeholder, String comment) {
     }
 }

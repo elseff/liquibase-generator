@@ -1,6 +1,7 @@
 import model.CsvColumnType;
 import model.XmlColumn;
 import model.mapper.TypeMapper;
+import model.XmlDataType;
 
 /**
  * Строит XML одной колонки таблицы по данным из CSV.
@@ -26,11 +27,11 @@ public class XmlColumnBuilder {
      * @return модель колонки с готовым XML
      */
     public XmlColumn build(String tableName, String csvColumnName, String csvDataType, String csvNotNull) {
-        TypeMapper.XmlDataType dataType = typeMapper.map(csvDataType);
+        XmlDataType dataType = typeMapper.map(csvDataType);
 
         StringBuilder resultXmlBuilder = new StringBuilder();
-        if (dataType.comment() != null) {
-            resultXmlBuilder.append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", dataType.comment()));
+        if (dataType.getComment() != null) {
+            resultXmlBuilder.append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", dataType.getComment()));
         }
         CsvColumnType columnType = defineColumnType(csvColumnName, csvDataType);
         boolean nullable = defineNullable(csvNotNull);
@@ -46,7 +47,7 @@ public class XmlColumnBuilder {
 
         String resultXml = resultXmlBuilder.toString()
                 .replace("{columnName}", csvColumnName)
-                .replace("{columnType}", dataType.placeholder())
+                .replace("{columnType}", dataType.getPlaceholder())
                 .replace("{tableName}", tableName);
 
         return new XmlColumn(tableName, csvColumnName, dataType, nullable, columnType, resultXml);
