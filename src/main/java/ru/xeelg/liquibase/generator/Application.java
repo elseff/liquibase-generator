@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import ru.xeelg.liquibase.generator.model.Changeset;
+import ru.xeelg.liquibase.generator.model.Entity;
 import ru.xeelg.liquibase.generator.model.OutputMode;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import ru.xeelg.liquibase.generator.utils.FileUtils;
@@ -27,6 +28,7 @@ public class Application {
     ChangesetCounter counter;
     ChangesetBuilder changesetBuilder;
     ChangesetCollector changesetCollector;
+    EntityBuilder entityBuilder;
 
     public static void main(String[] args) throws IOException {
         try (var context = new AnnotationConfigApplicationContext(ApplicationConfig.class)) {
@@ -53,6 +55,9 @@ public class Application {
         List<String> selectedFiles = selectFiles(csvFiles);
         List<Changeset> changesets = buildChangesets(settings, selectedFiles);
         writeChangesets(changesets, settings);
+        if (appOptions.isGenerateEntities()) {
+            writeEntities(settings, selectedFiles);
+        }
     }
 
     /**
@@ -127,6 +132,26 @@ public class Application {
         for (Changeset cs : changesets) {
             Path out = outputDirectory.resolve("%s_%s.xml".formatted(cs.getType().name(), cs.getBaseTableName()));
             Files.writeString(out, cs.getXml(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
+            System.out.println("Создан " + out);
+        }
+    }
+
+    /**
+     * Генерирует и записывает Java-классы сущностей по выбранным CSV-файлам.
+     */
+    private void writeEntities(Settings settings, List<String> csvFiles) throws IOException {
+        String entityPackage = appOptions.getEntityPackage();
+        exitOnFail(entityPackage == null || entityPackage.isEmpty(), "please enter valid entity package");
+        String entityOutputDirectoryOption = appOptions.getEntityOutputDirectory();
+        exitOnFail(entityOutputDirectoryOption == null || entityOutputDirectoryOption.isEmpty(),
+                "please enter valid entity output directory");
+
+        Path entityOutputDirectory = Path.of(entityOutputDirectoryOption);
+        Files.createDirectories(entityOutputDirectory);
+        for (String csvFile : csvFiles) {
+            Entity entity = entityBuilder.build(settings.inputDirectory(), csvFile, entityPackage);
+            Path out = entityOutputDirectory.resolve(entity.getClassName() + ".java");
+            Files.writeString(out, entity.getCode(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
             System.out.println("Создан " + out);
         }
     }

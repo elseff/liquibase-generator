@@ -68,6 +68,27 @@ public class AppOptions {
         return readOptionBool("reset_changeset_counter");
     }
 
+    /**
+     * Читает boolean-настройку generate_entities из YAML-конфигурации.
+     */
+    public boolean isGenerateEntities() throws IOException {
+        return readOptionBool("generate_entities");
+    }
+
+    /**
+     * Читает строковую настройку entity_output_directory из YAML-конфигурации.
+     */
+    public String getEntityOutputDirectory() throws IOException {
+        return readOption("entity_output_directory");
+    }
+
+    /**
+     * Читает строковую настройку entity_package из YAML-конфигурации.
+     */
+    public String getEntityPackage() throws IOException {
+        return readOption("entity_package");
+    }
+
     public boolean readOptionBool(String key) throws IOException {
         return Boolean.parseBoolean(readOption(key));
     }

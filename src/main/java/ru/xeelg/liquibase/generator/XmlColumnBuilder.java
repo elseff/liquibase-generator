@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 public class XmlColumnBuilder {
 
     TypeMapper typeMapper;
+    ColumnClassifier columnClassifier;
 
     /**
      * Генерирует XML-фрагмент одной колонки.
@@ -35,8 +36,8 @@ public class XmlColumnBuilder {
         if (dataType.getComment() != null) {
             resultXmlBuilder.append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", dataType.getComment()));
         }
-        CsvColumnType columnType = this.defineColumnType(csvColumnName, csvDataType);
-        boolean nullable = this.defineNullable(csvNotNull);
+        CsvColumnType columnType = columnClassifier.defineColumnType(csvColumnName, csvDataType);
+        boolean nullable = columnClassifier.defineNullable(csvNotNull);
         if (CsvColumnType.PK.equals(columnType)) {
             resultXmlBuilder.append(Templates.PRIMARY_KEY_XML_COLUMN_TEMPLATE);
         } else {
@@ -53,19 +54,5 @@ public class XmlColumnBuilder {
                 .replace("{tableName}", tableName);
 
         return new XmlColumn(tableName, csvColumnName, dataType, nullable, columnType, resultXml);
-    }
-
-    private boolean defineNullable(String csvNotNull) {
-        return csvNotNull.equalsIgnoreCase("false") || csvNotNull.equalsIgnoreCase("нет");
-    }
-
-    private CsvColumnType defineColumnType(String csvColumnName, String csvDataType) {
-        if (csvColumnName.equalsIgnoreCase("id") || csvColumnName.equalsIgnoreCase("global_id")) {
-            return CsvColumnType.PK;
-        }
-        if (csvDataType != null && csvDataType.toLowerCase(java.util.Locale.ROOT).contains("fk")) {
-            return CsvColumnType.FK;
-        }
-        return CsvColumnType.REGULAR;
     }
 }

@@ -73,6 +73,22 @@ public final class Templates {
                         </column>
             """;
 
+    public static final String ENTITY_CLASS_TEMPLATE = """
+            package {packageName};
+
+            {imports}
+
+            /**
+             * Сущность таблицы {tableName}.
+             */
+            @Entity
+            @Table(name = "{tableName}")
+            public class {className} {
+
+            {columns}
+            }
+            """;
+
     public static final String PRIMARY_KEY_XML_COLUMN_TEMPLATE = """
                         <column name="{columnName}" type="${{columnType}}">
                             <constraints nullable="false" primaryKey="true" primaryKeyName="pk_{tableName}"/>

@@ -30,7 +30,8 @@ public class ApplicationConfig {
                                    FileUtils fileUtils,
                                    ChangesetCounter counter,
                                    ChangesetBuilder changesetBuilder,
-                                   ChangesetCollector changesetCollector) {
-        return new Application(appOptions, fileUtils, counter, changesetBuilder, changesetCollector);
+                                   ChangesetCollector changesetCollector,
+                                   EntityBuilder entityBuilder) {
+        return new Application(appOptions, fileUtils, counter, changesetBuilder, changesetCollector, entityBuilder);
     }
 }

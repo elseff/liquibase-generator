@@ -16,3 +16,9 @@ result_table_lower_case: true
 split_csv_filename_by_space: true
 # установка номера ченжсета в 1 перед запуском
 reset_changeset_counter: true
+# генерация Java-классов сущностей (JPA) по CSV
+generate_entities: true
+# выходная директория для .java-файлов сущностей
+entity_output_directory: ./output/entities
+# пакет генерируемых сущностей
+entity_package: ru.xeelg.liquibase.generator.entity
