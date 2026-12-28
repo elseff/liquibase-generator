@@ -14,12 +14,21 @@ import lombok.experimental.FieldDefaults;
 public class PreConditionElement {
     PreConditionType type;
     String tableName;
+    boolean negated;
 
     public static PreConditionElement tableExists(String tableName) {
-        return new PreConditionElement(PreConditionType.TABLE_EXISTS, tableName);
+        return new PreConditionElement(PreConditionType.TABLE_EXISTS, tableName, false);
+    }
+
+    public static PreConditionElement tableNotExists(String tableName) {
+        return new PreConditionElement(PreConditionType.TABLE_EXISTS, tableName, true);
     }
 
     public String toXml() {
-        return type.render(tableName);
+        String xml = type.render(tableName).trim();
+        if (!negated) {
+            return xml;
+        }
+        return "<not>\n   " + xml + "\n</not>";
     }
 }

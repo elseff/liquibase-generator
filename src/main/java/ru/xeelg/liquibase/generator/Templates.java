@@ -16,40 +16,46 @@ public final class Templates {
             <!-- {table} -->
                 <changeSet id="{taskName}.{number}" author="ktelabs">
                     <validCheckSum>1:any</validCheckSum>
-    
+
                     {preConditions}
-            
+
                     {actions}
-                    
+
                     {rollback}
                 </changeSet>
             """;
 
     public static final String PRE_CONDITIONS_XML_TEMPLATE  = """
             <preConditions onFail="MARK_RAN">
-               {preConditionElements}
+            {preConditionElements}
             </preConditions>
             """;
 
-
-    public static final String CREATE_TABLE_XML_TEMPLATE = """
-                <!-- {table} -->
-                <changeSet id="{taskName}.{number}" author="ktelabs">
-                    <validCheckSum>1:any</validCheckSum>
-    
-                    <preConditions onFail="MARK_RAN">
-                        <not>
-                            <tableExists tableName="{table}"/>
-                        </not>
-                    </preConditions>
-            
+    public static final String XML_CREATE_TABLE_ACTION_TEMPLATE = """
                     <createTable tableName="{table}">
             {columns}        </createTable>
+            """;
 
+    public static final String ADD_FOREIGN_KEY_ACTION_TEMPLATE = """
+                    <addForeignKeyConstraint constraintName="{constraintName}"
+                                             baseTableName="{tableName}"
+                                             baseColumnNames="{columnName}"
+                                             referencedTableName="{referencedTableName}"
+                                             referencedColumnNames="{referencedColumnName}"/>
+            """;
+
+    public static final String ROLLBACK_TEMPLATE = """
                     <rollback>
-                        <dropTable tableName="{table}"/>
+                        {rollbackAction}
                     </rollback>
-                </changeSet>
+            """;
+
+    public static final String DROP_TABLE_ROLLBACK_ACTION_TEMPLATE = """
+                        <dropTable tableName="{table}"/>
+            """;
+
+    public static final String DROP_FOREIGN_KEY_ROLLBACK_ACTION_TEMPLATE = """
+                        <dropForeignKeyConstraint baseTableName="{tableName}" constraintName="{constraintName}"/>
             """;
 
     public static final String FIXME_COMMENT_XML_TEMPLATE = """
@@ -72,26 +78,4 @@ public final class Templates {
                         </column>
             """;
 
-    public static final String ADD_FOREIGN_KEY_XML_TEMPLATE = """
-                <!-- {tableName}.{columnName} -> {referencedTableName}.{referencedColumnName} -->
-                <changeSet id="{taskName}.{number}" author="ktelabs">
-                    <validCheckSum>1:any</validCheckSum>
-
-                    <preConditions onFail="MARK_RAN">
-                        <not>
-                            <foreignKeyConstraintExists foreignKeyName="{constraintName}"/>
-                        </not>
-                    </preConditions>
-
-                    <addForeignKeyConstraint constraintName="{constraintName}"
-                                             baseTableName="{tableName}"
-                                             baseColumnNames="{columnName}"
-                                             referencedTableName="{referencedTableName}"
-                                             referencedColumnNames="{referencedColumnName}"/>
-
-                    <rollback>
-                        <dropForeignKeyConstraint baseTableName="{tableName}" constraintName="{constraintName}"/>
-                    </rollback>
-                </changeSet>
-            """;
 }

@@ -8,6 +8,7 @@ import org.springframework.util.StringUtils;
 import ru.xeelg.liquibase.generator.model.Changeset;
 import ru.xeelg.liquibase.generator.model.ChangesetType;
 import ru.xeelg.liquibase.generator.model.ForeignKey;
+import ru.xeelg.liquibase.generator.model.PreConditionElement;
 import ru.xeelg.liquibase.generator.model.XmlColumn;
 import ru.xeelg.liquibase.generator.utils.CsvUtils;
 
@@ -55,7 +56,7 @@ public class ChangesetBuilder {
      */
     public Changeset buildCreateTable(Path directory, String csvFile, String taskName) throws IOException {
         String table = csvFile.split("\\.")[0];
-        if (StringUtils.hasText(table)) {
+        if (!StringUtils.hasText(table)) {
             System.err.println("Please enter a valid table name");
             System.exit(1);
         }
@@ -114,11 +115,21 @@ public class ChangesetBuilder {
                 .map(XmlColumn::getXmlText)
                 .collect(Collectors.joining());
 
-        String resultXml = Templates.CREATE_TABLE_XML_TEMPLATE
+        String preConditions = new XmlPreConditions(List.of(PreConditionElement.tableNotExists(table))).toXml();
+        String actions = Templates.XML_CREATE_TABLE_ACTION_TEMPLATE
+                .replace("{table}", table)
+                .replace("{columns}", resultColumnsStr);
+        String rollback = Templates.ROLLBACK_TEMPLATE.replace("{rollbackAction}",
+                Templates.DROP_TABLE_ROLLBACK_ACTION_TEMPLATE
+                        .replace("{table}", table)
+                        .stripTrailing());
+        String resultXml = Templates.XML_CHANGESET_TEMPLATE
+                .replace("{table}", table)
                 .replace("{taskName}", taskName)
                 .replace("{number}", number)
-                .replace("{columns}", resultColumnsStr)
-                .replace("{table}", table);
+                .replace("{preConditions}", preConditions.stripTrailing())
+                .replace("{actions}", actions.stripTrailing())
+                .replace("{rollback}", rollback.stripTrailing());
 
         String id = "%s.%s".formatted(taskName, number);
 
@@ -157,14 +168,31 @@ public class ChangesetBuilder {
         String id = "%s.%s".formatted(taskName, number);
         String columnName = foreignKeyColumn.column().getName();
         String constraintName = "fk_%s_%s".formatted(tableName, columnName);
-        String xml = Templates.ADD_FOREIGN_KEY_XML_TEMPLATE
-                .replace("{taskName}", taskName)
-                .replace("{number}", number)
+        String referencedTableName = foreignKeyColumn.reference().getReferencedTableName();
+        String referencedColumnName = foreignKeyColumn.reference().getReferencedColumnName();
+        String comment = "%s.%s -> %s.%s".formatted(tableName, columnName, referencedTableName, referencedColumnName);
+        String preConditions = new XmlPreConditions(
+                List.of(PreConditionElement.tableExists(tableName),
+                        PreConditionElement.tableExists(referencedTableName)),
+                XmlPreConditions.Logic.AND).toXml();
+        String actions = Templates.ADD_FOREIGN_KEY_ACTION_TEMPLATE
+                .replace("{constraintName}", constraintName)
                 .replace("{tableName}", tableName)
                 .replace("{columnName}", columnName)
-                .replace("{constraintName}", constraintName)
-                .replace("{referencedTableName}", foreignKeyColumn.reference().getReferencedTableName())
-                .replace("{referencedColumnName}", foreignKeyColumn.reference().getReferencedColumnName());
+                .replace("{referencedTableName}", referencedTableName)
+                .replace("{referencedColumnName}", referencedColumnName);
+        String rollback = Templates.ROLLBACK_TEMPLATE.replace("{rollbackAction}",
+                Templates.DROP_FOREIGN_KEY_ROLLBACK_ACTION_TEMPLATE
+                        .replace("{tableName}", tableName)
+                        .replace("{constraintName}", constraintName)
+                        .stripTrailing());
+        String xml = Templates.XML_CHANGESET_TEMPLATE
+                .replace("{table}", comment)
+                .replace("{taskName}", taskName)
+                .replace("{number}", number)
+                .replace("{preConditions}", preConditions.stripTrailing())
+                .replace("{actions}", actions.stripTrailing())
+                .replace("{rollback}", rollback.stripTrailing());
         return new Changeset(ADD_FOREIGN_KEY, id, tableName, number, xml, Set.of(createTableId));
     }
 

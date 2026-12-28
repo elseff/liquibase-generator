@@ -33,7 +33,6 @@ public class XmlPreConditions {
     }
 
     private static final String INDENT = "   ";
-    private static final String ELEMENT_INDENT = "      ";
 
     private final List<PreConditionElement> elements;
     private final Logic logic;
@@ -60,14 +59,19 @@ public class XmlPreConditions {
             body = elements.get(0).toXml();
         } else {
             String tag = logic.getTag();
-            body = "<%s>\n%s\n%s</%s>".formatted(
+            body = "<%s>\n%s\n</%s>".formatted(
                     tag,
-                    elements.stream()
-                            .map(element -> ELEMENT_INDENT + element.toXml())
-                            .collect(Collectors.joining("\n")),
-                    INDENT,
+                    indent(elements.stream()
+                            .map(PreConditionElement::toXml)
+                            .collect(Collectors.joining("\n")), INDENT),
                     tag);
         }
-        return Templates.PRE_CONDITIONS_XML_TEMPLATE.replace("{preConditions}", body);
+        return Templates.PRE_CONDITIONS_XML_TEMPLATE.replace("{preConditionElements}", indent(body, INDENT));
+    }
+
+    private static String indent(String text, String indent) {
+        return text.lines()
+                .map(line -> indent + line)
+                .collect(Collectors.joining("\n"));
     }
 }
