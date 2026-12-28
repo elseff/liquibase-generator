@@ -113,14 +113,14 @@ public class ChangesetBuilder {
 
         String preConditions = new XmlPreConditions(List.of(PreConditionElement.tableNotExists(table))).toXml();
         String actions = Templates.XML_CREATE_TABLE_ACTION_TEMPLATE
-                .replace("{table}", table)
+                .replace("{tableName}", table)
                 .replace("{columns}", resultColumnsStr);
         String rollback = Templates.ROLLBACK_TEMPLATE.replace("{rollbackAction}",
                 Templates.DROP_TABLE_ROLLBACK_ACTION_TEMPLATE
-                        .replace("{table}", table)
+                        .replace("{tableName}", table)
                         .stripTrailing());
         String resultXml = Templates.XML_CHANGESET_TEMPLATE
-                .replace("{table}", table)
+                .replace("{tableName}", table)
                 .replace("{taskName}", taskName)
                 .replace("{preConditions}", preConditions.stripTrailing())
                 .replace("{actions}", actions.stripTrailing())
@@ -182,7 +182,7 @@ public class ChangesetBuilder {
                         .replace("{constraintName}", constraintName)
                         .stripTrailing());
         String xml = Templates.XML_CHANGESET_TEMPLATE
-                .replace("{table}", comment)
+                .replace("{tableName}", comment)
                 .replace("{taskName}", taskName)
                 .replace("{preConditions}", preConditions.stripTrailing())
                 .replace("{actions}", actions.stripTrailing())

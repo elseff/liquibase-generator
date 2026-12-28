@@ -13,7 +13,7 @@ public final class Templates {
             """;
 
     public static final String XML_CHANGESET_TEMPLATE = """
-            <!-- {table} -->
+            <!-- {tableName} -->
                 <changeSet id="{taskName}.{number}" author="ktelabs">
                     <validCheckSum>1:any</validCheckSum>
 
@@ -32,7 +32,7 @@ public final class Templates {
             """;
 
     public static final String XML_CREATE_TABLE_ACTION_TEMPLATE = """
-            <createTable tableName="{table}">
+            <createTable tableName="{tableName}">
             {columns}
             </createTable>
             """;
@@ -52,7 +52,7 @@ public final class Templates {
             """;
 
     public static final String DROP_TABLE_ROLLBACK_ACTION_TEMPLATE = """
-            <dropTable tableName="{table}"/>
+            <dropTable tableName="{tableName}"/>
             """;
 
     public static final String DROP_FOREIGN_KEY_ROLLBACK_ACTION_TEMPLATE = """
@@ -75,7 +75,7 @@ public final class Templates {
 
     public static final String PRIMARY_KEY_XML_COLUMN_TEMPLATE = """
                         <column name="{columnName}" type="${{columnType}}">
-                            <constraints nullable="false" primaryKey="true" primaryKeyName="pk_{table}"/>
+                            <constraints nullable="false" primaryKey="true" primaryKeyName="pk_{tableName}"/>
                         </column>
             """;
 

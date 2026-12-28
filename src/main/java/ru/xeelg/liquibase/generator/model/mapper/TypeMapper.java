@@ -40,7 +40,7 @@ public class TypeMapper {
      * @return плейсхолдер и необязательный FIXME-комментарий
      */
     public XmlDataType map(String csvType) {
-        String original = this.firstTypeLine(csvType);
+        String original = this.firstTypeLine(csvType.replace("\u00A0", ""));
         String upper = original.toUpperCase(Locale.ROOT);
         // Базовый тип — до первого пробела или скобки.
         String base = upper.split("[\\s(]", 2)[0];
@@ -68,11 +68,15 @@ public class TypeMapper {
             case "DATE", "DATA" -> "date.type";
             case "TEXT" -> "text.type";
             case "DATETIME", "TIMESTAMP" -> "timestamp.type";
+            case "MESSAGETYPE", "OPERATIONTYPE", "ENTITYTYPE" -> "varchar.255.type";
+            case "BIGSERIAL"-> "bigserial.type";
+            case "INTERVAL"-> "interval.type";
+            case "VARCHAR2"-> "varchar.255.type";
             default -> null;
         };
 
         if (placeholder == null) {
-            return new XmlDataType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + original);
+            return new XmlDataType(UNKNOWN_PLACEHOLDER, "неизвестный тип: " + csvType);
         }
 
         String comment = null;
