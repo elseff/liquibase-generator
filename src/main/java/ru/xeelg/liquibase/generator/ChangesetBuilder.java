@@ -5,11 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-import ru.xeelg.liquibase.generator.model.Changeset;
-import ru.xeelg.liquibase.generator.model.ChangesetType;
-import ru.xeelg.liquibase.generator.model.ForeignKey;
-import ru.xeelg.liquibase.generator.model.PreConditionElement;
-import ru.xeelg.liquibase.generator.model.XmlColumn;
+import ru.xeelg.liquibase.generator.model.*;
 import ru.xeelg.liquibase.generator.utils.CsvUtils;
 
 import java.io.IOException;
@@ -126,14 +122,13 @@ public class ChangesetBuilder {
         String resultXml = Templates.XML_CHANGESET_TEMPLATE
                 .replace("{table}", table)
                 .replace("{taskName}", taskName)
-                .replace("{number}", number)
                 .replace("{preConditions}", preConditions.stripTrailing())
                 .replace("{actions}", actions.stripTrailing())
                 .replace("{rollback}", rollback.stripTrailing());
 
         String id = "%s.%s".formatted(taskName, number);
 
-        Changeset createTable = new Changeset(ChangesetType.CREATE_TABLE, id, table, number, resultXml, null);
+        Changeset createTable = new Changeset(ChangesetType.CREATE_TABLE, id, table, number, resultXml);
         changesetCollector.add(createTable);
 
         for (ForeignKeyColumn foreignKeyColumn : foreignKeyColumns) {
@@ -189,11 +184,10 @@ public class ChangesetBuilder {
         String xml = Templates.XML_CHANGESET_TEMPLATE
                 .replace("{table}", comment)
                 .replace("{taskName}", taskName)
-                .replace("{number}", number)
                 .replace("{preConditions}", preConditions.stripTrailing())
                 .replace("{actions}", actions.stripTrailing())
                 .replace("{rollback}", rollback.stripTrailing());
-        return new Changeset(ADD_FOREIGN_KEY, id, tableName, number, xml, Set.of(createTableId));
+        return new Changeset(ADD_FOREIGN_KEY, id, tableName, number, xml);
     }
 
     /**

@@ -39,6 +39,12 @@ public class ChangesetCollector {
         List<Changeset> result = new ArrayList<>(createTableChangesets.size() + foreignKeyChangesets.size());
         result.addAll(createTableChangesets);
         result.addAll(foreignKeyChangesets);
+
+        for (int i = 0; i < result.size(); i++) {
+            Changeset changeset = result.get(i);
+            changeset.setNumber(String.format("%02d", i + 1));
+            changeset.setXml(changeset.getXml().replace("{number}", changeset.getNumber()));
+        }
         return List.copyOf(result);
     }
 

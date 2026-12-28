@@ -17,11 +17,11 @@ public final class Templates {
                 <changeSet id="{taskName}.{number}" author="ktelabs">
                     <validCheckSum>1:any</validCheckSum>
 
-                    {preConditions}
+                {preConditions}
 
-                    {actions}
+                {actions}
 
-                    {rollback}
+                {rollback}
                 </changeSet>
             """;
 
@@ -32,30 +32,31 @@ public final class Templates {
             """;
 
     public static final String XML_CREATE_TABLE_ACTION_TEMPLATE = """
-                    <createTable tableName="{table}">
-            {columns}        </createTable>
+            <createTable tableName="{table}">
+            {columns}
+            </createTable>
             """;
 
     public static final String ADD_FOREIGN_KEY_ACTION_TEMPLATE = """
-                    <addForeignKeyConstraint constraintName="{constraintName}"
-                                             baseTableName="{tableName}"
-                                             baseColumnNames="{columnName}"
-                                             referencedTableName="{referencedTableName}"
-                                             referencedColumnNames="{referencedColumnName}"/>
+            <addForeignKeyConstraint constraintName="{constraintName}"
+                                     baseTableName="{tableName}"
+                                     baseColumnNames="{columnName}"
+                                     referencedTableName="{referencedTableName}"
+                                     referencedColumnNames="{referencedColumnName}"/>
             """;
 
     public static final String ROLLBACK_TEMPLATE = """
-                    <rollback>
-                        {rollbackAction}
-                    </rollback>
+            <rollback>
+            {rollbackAction}
+            </rollback>
             """;
 
     public static final String DROP_TABLE_ROLLBACK_ACTION_TEMPLATE = """
-                        <dropTable tableName="{table}"/>
+            <dropTable tableName="{table}"/>
             """;
 
     public static final String DROP_FOREIGN_KEY_ROLLBACK_ACTION_TEMPLATE = """
-                        <dropForeignKeyConstraint baseTableName="{tableName}" constraintName="{constraintName}"/>
+            <dropForeignKeyConstraint baseTableName="{tableName}" constraintName="{constraintName}"/>
             """;
 
     public static final String FIXME_COMMENT_XML_TEMPLATE = """
