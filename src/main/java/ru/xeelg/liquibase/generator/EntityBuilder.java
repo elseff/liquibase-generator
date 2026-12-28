@@ -64,6 +64,9 @@ public class EntityBuilder {
         String columnsStr = columns.stream()
                 .map(EntityColumn::getFieldText)
                 .collect(Collectors.joining("\n"));
+        String accessorsStr = columns.stream()
+                .map(EntityBuilder::buildAccessors)
+                .collect(Collectors.joining("\n\n"));
 
         String code = Templates.ENTITY_CLASS_TEMPLATE
                 .replace("{packageName}", packageName)
@@ -71,8 +74,26 @@ public class EntityBuilder {
                 .replace("{tableName}", table)
                 .replace("{displayName}", displayName)
                 .replace("{className}", className)
-                .replace("{columns}", columnsStr.stripTrailing());
+                .replace("{columns}", columnsStr.stripTrailing())
+                .replace("{accessors}", accessorsStr.stripTrailing());
 
         return new Entity(className, table, code);
+    }
+
+    /**
+     * Строит getter и setter для поля сущности.
+     * Для примитивного boolean getter начинается с is, иначе с get.
+     */
+    private static String buildAccessors(EntityColumn column) {
+        String fieldName = column.getFieldName();
+        String javaType = column.getJavaType();
+        String propertyName = Character.toUpperCase(fieldName.charAt(0)) + fieldName.substring(1);
+        String getterPrefix = "boolean".equals(javaType) ? "is" : "get";
+        return Templates.ENTITY_ACCESSORS_TEMPLATE
+                .replace("{type}", javaType)
+                .replace("{getterPrefix}", getterPrefix)
+                .replace("{propertyName}", propertyName)
+                .replace("{fieldName}", fieldName)
+                .stripTrailing();
     }
 }

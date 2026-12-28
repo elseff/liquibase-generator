@@ -16,16 +16,16 @@ public final class Templates {
             <!-- {tableName} -->
                 <changeSet id="{taskName}.{number}" author="ktelabs">
                     <validCheckSum>1:any</validCheckSum>
-
+            
                 {preConditions}
-
+            
                 {actions}
-
+            
                 {rollback}
                 </changeSet>
             """;
 
-    public static final String PRE_CONDITIONS_XML_TEMPLATE  = """
+    public static final String PRE_CONDITIONS_XML_TEMPLATE = """
             <preConditions onFail="MARK_RAN">
             {preConditionElements}
             </preConditions>
@@ -75,19 +75,72 @@ public final class Templates {
 
     public static final String ENTITY_CLASS_TEMPLATE = """
             package {packageName};
-
+            
             {imports}
-
+            
             /**
              * {displayName}
              */
             @Entity
             @Table(name = "{tableName}")
             public class {className} {
-
+            
             {columns}
             
-                public {className} {}
+                public {className} () {}
+            
+            {accessors}
+            
+            }
+            """;
+
+    public static final String ENTITY_ACCESSORS_TEMPLATE = """
+                public {type} {getterPrefix}{propertyName}() {
+                    return {fieldName};
+                }
+            
+                public void set{propertyName}({type} {fieldName}) {
+                    this.{fieldName} = {fieldName};
+                }
+            """;
+
+    public static final String REPOSITORY_CLASS_TEMPLATE = """
+            package {packageName};
+            
+            import {entityPackage}.{className};
+            import jakarta.persistence.EntityManager;
+            import org.springframework.beans.factory.annotation.Autowired;
+            import org.springframework.stereotype.Component;
+            import org.springframework.transaction.annotation.Transactional;
+            import java.util.Collections;
+            import java.util.List;
+            
+            @Component
+            @Transactional
+            public class {className}Repository extends Repository<{className}> {
+            
+                @Autowired
+                private EntityManager entityManager;
+            
+                protected {className}Repository(Dao dao) {
+                    super(dao);
+                }
+            
+                public void saveOrUpdate({className} entity) {
+                    if (entity == null) {
+                        return;
+                    }
+                    if (entity.getId() == null) {
+                        defaultDao.save(entity);
+                    } else {
+                        defaultDao.merge(entity);
+                    }
+                }
+            
+                @Transactional(readOnly = true)
+                public {className} findById(Long id) {
+                    return defaultDao.getByKey({className}.class, id);
+                }
             }
             """;
 

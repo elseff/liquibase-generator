@@ -6,6 +6,7 @@ import lombok.experimental.FieldDefaults;
 import ru.xeelg.liquibase.generator.model.Changeset;
 import ru.xeelg.liquibase.generator.model.Entity;
 import ru.xeelg.liquibase.generator.model.OutputMode;
+import ru.xeelg.liquibase.generator.model.Repository;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import ru.xeelg.liquibase.generator.utils.FileUtils;
 
@@ -29,6 +30,7 @@ public class Application {
     ChangesetBuilder changesetBuilder;
     ChangesetCollector changesetCollector;
     EntityBuilder entityBuilder;
+    RepositoryBuilder repositoryBuilder;
 
     public static void main(String[] args) throws IOException {
         try (var context = new AnnotationConfigApplicationContext(ApplicationConfig.class)) {
@@ -149,11 +151,19 @@ public class Application {
 
         Path entityOutputDirectory = Path.of(entityOutputDirectoryOption);
         Files.createDirectories(entityOutputDirectory);
+        String repositoryPackage = entityPackage + ".repository";
+        Path repositoryOutputDirectory = entityOutputDirectory.resolve("repository");
+        Files.createDirectories(repositoryOutputDirectory);
         for (String csvFile : csvFiles) {
             Entity entity = entityBuilder.build(settings.inputDirectory(), csvFile, entityPackage);
             Path out = entityOutputDirectory.resolve(entity.getClassName() + ".java");
             Files.writeString(out, entity.getCode(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
             System.out.println("Создан " + out);
+
+            Repository repository = repositoryBuilder.build(entity, repositoryPackage, entityPackage);
+            Path repositoryOut = repositoryOutputDirectory.resolve(repository.getClassName() + ".java");
+            Files.writeString(repositoryOut, repository.getCode(), StandardOpenOption.CREATE_NEW); // не перезаписывает файл
+            System.out.println("Создан " + repositoryOut);
         }
     }
 
