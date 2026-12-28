@@ -76,9 +76,9 @@ public class TypeMapper {
         }
 
         String comment = null;
-        if (upper.contains("FK")) {
+        if (csvType.contains("FK")) {
             comment = "это FK, проверить тип, в CSV: " + original;
-        } else if (upper.contains("PK")) {
+        } else if (csvType.contains("PK")) {
             comment = "проверить тип, в CSV: " + original;
         }
         return new XmlDataType(placeholder, comment);
