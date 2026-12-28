@@ -3,10 +3,12 @@ package ru.xeelg.liquibase.generator;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import ru.xeelg.liquibase.generator.model.Changeset;
 import ru.xeelg.liquibase.generator.model.ChangesetType;
+import ru.xeelg.liquibase.generator.model.ForeignKey;
 import ru.xeelg.liquibase.generator.model.XmlColumn;
-import org.springframework.stereotype.Component;
 import ru.xeelg.liquibase.generator.utils.CsvUtils;
 
 import java.io.IOException;
@@ -17,7 +19,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import static ru.xeelg.liquibase.generator.model.ChangesetType.ADD_FOREIGN_KEY;
+import static ru.xeelg.liquibase.generator.model.CsvColumnType.FK;
 
 /**
  * Строит changeset'ы по CSV-файлам.
@@ -31,17 +38,24 @@ public class ChangesetBuilder {
     private static final Set<String> DATATYPE_MAPPINGS = Set.of("datatype", "типданных", "тип");
     private static final Set<String> NOT_NULL_MAPPINGS = Set.of("об.", "обязательность", "notnull", "об");
 
+    /**
+     * Ссылка на таблицу и колонку из CSV-типа вида {@code FK(table.column)}.
+     */
+    private static final Pattern FOREIGN_KEY_PATTERN =
+            Pattern.compile("(?i)\\bFK\\s*\\(\\s*([\\w$]+)\\s*\\.\\s*([\\w$]+)\\s*\\)");
+
     AppOptions appOptions;
     ChangesetCounter counter;
     XmlColumnBuilder columnBuilder;
     CsvUtils csvUtils;
+    ChangesetCollector changesetCollector;
 
     /**
      * Генерирует changeset для одного CSV-файла.
      */
     public Changeset buildCreateTable(Path directory, String csvFile, String taskName) throws IOException {
         String table = csvFile.split("\\.")[0];
-        if (table == null || table.isEmpty()) {
+        if (StringUtils.hasText(table)) {
             System.err.println("Please enter a valid table name");
             System.exit(1);
         }
@@ -79,12 +93,22 @@ public class ChangesetBuilder {
                 String.format("не удалось определить колонки in file %s", csvFile));
 
         List<XmlColumn> xmlColumns = new ArrayList<>();
+        List<ForeignKeyColumn> foreignKeyColumns = new ArrayList<>();
         for (List<String> row : rows.subList(1, rows.size())) {
             if (row.size() < 3) throw new IllegalArgumentException("Мало полей в строке: " + row);
             String name = row.get(nameIndex);
             String dataType = row.get(dataTypeIndex);
             String notNull = row.get(notNullColumnIndex);
-            xmlColumns.add(columnBuilder.build(table, name, dataType, notNull));
+            XmlColumn column = columnBuilder.build(table, name, dataType, notNull);
+            xmlColumns.add(column);
+            if (FK.equals(column.getType())) {
+                ForeignKey reference = parseForeignKey(dataType);
+                if (reference == null) {
+                    System.err.printf("Не удалось разобрать FK для %s.%s: %s%n", table, name, dataType);
+                } else {
+                    foreignKeyColumns.add(new ForeignKeyColumn(column, reference));
+                }
+            }
         }
         String resultColumnsStr = xmlColumns.stream()
                 .map(XmlColumn::getXmlText)
@@ -98,12 +122,55 @@ public class ChangesetBuilder {
 
         String id = "%s.%s".formatted(taskName, number);
 
-        return new Changeset(ChangesetType.CREATE_TABLE, id, table, number, resultXml, null); // FIXME depends
+        Changeset createTable = new Changeset(ChangesetType.CREATE_TABLE, id, table, number, resultXml, null);
+        changesetCollector.add(createTable);
+
+        for (ForeignKeyColumn foreignKeyColumn : foreignKeyColumns) {
+            changesetCollector.add(buildForeignKeyChangeset(table, foreignKeyColumn, taskName, id));
+        }
+
+        return createTable;
     }
 
-    private Changeset buildForeignkeyChangeset(String taskName, String number) {
+    /**
+     * Достаёт ссылку на таблицу и колонку из CSV-типа вида {@code FK(table.column)}.
+     */
+    private ForeignKey parseForeignKey(String csvDataType) {
+        if (csvDataType == null) {
+            return null;
+        }
+        Matcher matcher = FOREIGN_KEY_PATTERN.matcher(csvDataType);
+        if (!matcher.find()) {
+            return null;
+        }
+        return new ForeignKey(matcher.group(1), matcher.group(2));
+    }
 
+    /**
+     * Строит changeset с {@code addForeignKeyConstraint} для одной FK-колонки.
+     */
+    private Changeset buildForeignKeyChangeset(String tableName,
+                                               ForeignKeyColumn foreignKeyColumn,
+                                               String taskName,
+                                               String createTableId) throws IOException {
+        String number = counter.next();
         String id = "%s.%s".formatted(taskName, number);
-        return new Changeset(ChangesetType.ADD_FOREIGN_KEY, id, null, null, null, null);
+        String columnName = foreignKeyColumn.column().getName();
+        String constraintName = "fk_%s_%s".formatted(tableName, columnName);
+        String xml = Templates.ADD_FOREIGN_KEY_XML_TEMPLATE
+                .replace("{taskName}", taskName)
+                .replace("{number}", number)
+                .replace("{tableName}", tableName)
+                .replace("{columnName}", columnName)
+                .replace("{constraintName}", constraintName)
+                .replace("{referencedTableName}", foreignKeyColumn.reference().getReferencedTableName())
+                .replace("{referencedColumnName}", foreignKeyColumn.reference().getReferencedColumnName());
+        return new Changeset(ADD_FOREIGN_KEY, id, tableName, number, xml, Set.of(createTableId));
+    }
+
+    /**
+     * FK-колонка вместе с разобранной ссылкой на родительскую таблицу.
+     */
+    private record ForeignKeyColumn(XmlColumn column, ForeignKey reference) {
     }
 }

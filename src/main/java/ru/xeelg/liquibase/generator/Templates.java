@@ -17,20 +17,20 @@ public final class Templates {
                 <changeSet id="{taskName}.{number}" author="ktelabs">
                     <validCheckSum>1:any</validCheckSum>
     
-                    <preConditions onFail="MARK_RAN">
-                        <not>
-                            <tableExists tableName="{table}"/>
-                        </not>
-                    </preConditions>
+                    {preConditions}
             
-                    <createTable tableName="{table}">
-            {columns}        </createTable>
-
-                    <rollback>
-                        <dropTable tableName="{table}"/>
-                    </rollback>
+                    {actions}
+                    
+                    {rollback}
                 </changeSet>
             """;
+
+    public static final String PRE_CONDITIONS_XML_TEMPLATE  = """
+            <preConditions onFail="MARK_RAN">
+               {preConditionElements}
+            </preConditions>
+            """;
+
 
     public static final String CREATE_TABLE_XML_TEMPLATE = """
                 <!-- {table} -->
@@ -72,9 +72,26 @@ public final class Templates {
                         </column>
             """;
 
-    public static final String PRE_CONDITIONS_XML_TEMPLATE  = """
-            <preConditions onFail="MARK_RAN">
-               {preConditions}
-            </preConditions>
+    public static final String ADD_FOREIGN_KEY_XML_TEMPLATE = """
+                <!-- {tableName}.{columnName} -> {referencedTableName}.{referencedColumnName} -->
+                <changeSet id="{taskName}.{number}" author="ktelabs">
+                    <validCheckSum>1:any</validCheckSum>
+
+                    <preConditions onFail="MARK_RAN">
+                        <not>
+                            <foreignKeyConstraintExists foreignKeyName="{constraintName}"/>
+                        </not>
+                    </preConditions>
+
+                    <addForeignKeyConstraint constraintName="{constraintName}"
+                                             baseTableName="{tableName}"
+                                             baseColumnNames="{columnName}"
+                                             referencedTableName="{referencedTableName}"
+                                             referencedColumnNames="{referencedColumnName}"/>
+
+                    <rollback>
+                        <dropForeignKeyConstraint baseTableName="{tableName}" constraintName="{constraintName}"/>
+                    </rollback>
+                </changeSet>
             """;
 }

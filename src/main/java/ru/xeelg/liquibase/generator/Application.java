@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
@@ -27,6 +26,7 @@ public class Application {
     FileUtils fileUtils;
     ChangesetCounter counter;
     ChangesetBuilder changesetBuilder;
+    ChangesetCollector changesetCollector;
 
     public static void main(String[] args) throws IOException {
         try (var context = new AnnotationConfigApplicationContext(ApplicationConfig.class)) {
@@ -97,11 +97,11 @@ public class Application {
     }
 
     private List<Changeset> buildChangesets(Settings settings, List<String> csvFiles) throws IOException {
-        List<Changeset> changesets = new ArrayList<>();
+        changesetCollector.clear();
         for (String csvFile : csvFiles) {
-            changesets.add(changesetBuilder.buildCreateTable(settings.inputDirectory(), csvFile, settings.taskName()));
+            changesetBuilder.buildCreateTable(settings.inputDirectory(), csvFile, settings.taskName());
         }
-        return changesets;
+        return changesetCollector.all();
     }
 
     private void writeChangesets(List<Changeset> changesets, Settings settings) throws IOException {

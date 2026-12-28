@@ -29,7 +29,8 @@ public class ApplicationConfig {
     public Application application(AppOptions appOptions,
                                    FileUtils fileUtils,
                                    ChangesetCounter counter,
-                                   ChangesetBuilder changesetBuilder) {
-        return new Application(appOptions, fileUtils, counter, changesetBuilder);
+                                   ChangesetBuilder changesetBuilder,
+                                   ChangesetCollector changesetCollector) {
+        return new Application(appOptions, fileUtils, counter, changesetBuilder, changesetCollector);
     }
 }

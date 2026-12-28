@@ -63,7 +63,7 @@ public class XmlColumnBuilder {
         if (csvColumnName.equalsIgnoreCase("id") || csvColumnName.equalsIgnoreCase("global_id")) {
             return CsvColumnType.PK;
         }
-        if (csvDataType.contains("fk")) {
+        if (csvDataType != null && csvDataType.toLowerCase(java.util.Locale.ROOT).contains("fk")) {
             return CsvColumnType.FK;
         }
         return CsvColumnType.REGULAR;
