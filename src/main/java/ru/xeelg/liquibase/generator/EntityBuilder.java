@@ -40,6 +40,7 @@ public class EntityBuilder {
     public Entity build(Path directory, String csvFile, String packageName) throws IOException {
         CsvTableParser.TableData tableData = csvTableParser.read(directory, csvFile);
         String table = tableData.table();
+        String displayName = tableData.displayName();
         String className = EntityColumnBuilder.toClassName(table);
 
         Set<String> imports = new TreeSet<>();
@@ -68,6 +69,7 @@ public class EntityBuilder {
                 .replace("{packageName}", packageName)
                 .replace("{imports}", importsStr)
                 .replace("{tableName}", table)
+                .replace("{displayName}", displayName)
                 .replace("{className}", className)
                 .replace("{columns}", columnsStr.stripTrailing());
 

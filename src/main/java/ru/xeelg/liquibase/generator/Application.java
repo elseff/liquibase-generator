@@ -85,6 +85,7 @@ public class Application {
     private void prepareOutputDirectory(Settings settings) throws IOException {
         if (appOptions.isCleanOutputDirectory()) {
             fileUtils.cleanDirectory(settings.outputDirectory());
+            fileUtils.cleanDirectory(Path.of(appOptions.getEntityOutputDirectory()));
         }
         Files.createDirectories(settings.outputDirectory());
     }

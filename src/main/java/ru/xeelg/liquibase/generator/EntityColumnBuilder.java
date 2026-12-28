@@ -26,7 +26,10 @@ public class EntityColumnBuilder {
     private static final String IMPORT_ID = "jakarta.persistence.Id";
     private static final String IMPORT_COLUMN = "jakarta.persistence.Column";
     private static final String IMPORT_MANY_TO_ONE = "jakarta.persistence.ManyToOne";
+    private static final String IMPORT_FETCH_TYPE = "jakarta.persistence.FetchType";
     private static final String IMPORT_JOIN_COLUMN = "jakarta.persistence.JoinColumn";
+    private static final String IMPORT_GENERATED_VALUE = "jakarta.persistence.GeneratedValue";
+    private static final String IMPORT_GENERATION_TYPE = "jakarta.persistence.GenerationType";
     private static final String IMPORT_LOCAL_DATE = "java.time.LocalDate";
     private static final String IMPORT_LOCAL_DATE_TIME = "java.time.LocalDateTime";
 
@@ -56,26 +59,36 @@ public class EntityColumnBuilder {
         String fieldType = javaType.getJavaType();
         if (CsvColumnType.PK.equals(columnType)) {
             fieldBuilder.append("    @Id\n");
+            fieldBuilder.append("    @GeneratedValue(strategy = GenerationType.IDENTITY)\n");
             fieldBuilder.append("    @Column(name = \"").append(csvColumnName).append("\", nullable = false)\n");
             imports.add(IMPORT_ID);
+            imports.add(IMPORT_GENERATED_VALUE);
+            imports.add(IMPORT_GENERATION_TYPE);
             imports.add(IMPORT_COLUMN);
         } else if (CsvColumnType.FK.equals(columnType)) {
             ForeignKey reference = ForeignKeyParser.parse(csvDataType);
             if (reference != null) {
                 // Ссылка на связанную сущность: тип поля — имя связанного класса.
                 fieldType = toClassName(reference.getReferencedTableName());
-                fieldBuilder.append("    @ManyToOne\n");
-                fieldBuilder.append("    @JoinColumn(name = \"").append(csvColumnName).append("\")\n");
+                fieldBuilder.append("    @ManyToOne(fetch = FetchType.LAZY)\n");
+                fieldBuilder.append("    @JoinColumn(name = \"").append(csvColumnName).append("\"")
+                        .append(nullable ? "" : ", nullable = false")
+                        .append(")\n");
                 imports.add(IMPORT_MANY_TO_ONE);
+                imports.add(IMPORT_FETCH_TYPE);
                 imports.add(IMPORT_JOIN_COLUMN);
             } else {
-                fieldBuilder.append("    @Column(name = \"").append(csvColumnName).append("\")\n");
+                fieldBuilder.append("    @Column(name = \"").append(csvColumnName).append("\"")
+                        .append(nullable ? "" : ", nullable = false")
+                        .append(")\n");
                 imports.add(IMPORT_COLUMN);
             }
         } else {
             if (nullable) {
                 fieldBuilder.append("    @Column(name = \"").append(csvColumnName).append("\")\n");
             } else {
+                // Not null в CSV — используем примитив вместо типа-обёртки (кроме id).
+                fieldType = toPrimitive(fieldType);
                 fieldBuilder.append("    @Column(name = \"").append(csvColumnName).append("\", nullable = false)\n");
             }
             imports.add(IMPORT_COLUMN);
@@ -91,6 +104,18 @@ public class EntityColumnBuilder {
         fieldBuilder.append("    private ").append(fieldType).append(' ').append(fieldName).append(";\n");
 
         return new EntityColumn(fieldName, fieldType, nullable, columnType, fieldBuilder.toString(), imports);
+    }
+
+    /**
+     * Тип-обёртка → примитив для not null полей (кроме id).
+     */
+    private static String toPrimitive(String javaType) {
+        return switch (javaType) {
+            case "Integer" -> "int";
+            case "Long" -> "long";
+            case "Boolean" -> "boolean";
+            default -> javaType;
+        };
     }
 
     /**

@@ -79,13 +79,15 @@ public final class Templates {
             {imports}
 
             /**
-             * Сущность таблицы {tableName}.
+             * {displayName}
              */
             @Entity
             @Table(name = "{tableName}")
             public class {className} {
 
             {columns}
+            
+                public {className} {}
             }
             """;
 

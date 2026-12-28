@@ -34,12 +34,14 @@ public class CsvTableParser {
      * Данные одной CSV-спецификации таблицы.
      *
      * @param table             имя таблицы (с учётом настроек из конфига)
+     * @param displayName       отображаемое имя из первой части имени файла (до скобок)
      * @param rows              строки данных без заголовка
      * @param nameIndex         индекс колонки имени
      * @param dataTypeIndex     индекс колонки типа данных
      * @param notNullColumnIndex индекс колонки обязательности
      */
     public record TableData(String table,
+                            String displayName,
                             List<List<String>> rows,
                             int nameIndex,
                             int dataTypeIndex,
@@ -54,6 +56,11 @@ public class CsvTableParser {
         if (!StringUtils.hasText(table)) {
             System.err.println("Please enter a valid table name");
             System.exit(1);
+        }
+        // Отображаемое имя — первая часть имени файла до скобок, например «Пользователь».
+        String displayName = table.replaceAll("\\(.*", "").trim();
+        if (!StringUtils.hasText(displayName)) {
+            displayName = table;
         }
         if (appOptions.isSplitCsvFilenameBySpace()) {
             String[] splitParts = table.split(" ");
@@ -85,6 +92,6 @@ public class CsvTableParser {
         Application.exitOnFail(Arrays.asList(nameIndex, dataTypeIndex, notNullColumnIndex).contains(-1),
                 String.format("не удалось определить колонки in file %s", csvFile));
 
-        return new TableData(table, rows.subList(1, rows.size()), nameIndex, dataTypeIndex, notNullColumnIndex);
+        return new TableData(table, displayName, rows.subList(1, rows.size()), nameIndex, dataTypeIndex, notNullColumnIndex);
     }
 }
