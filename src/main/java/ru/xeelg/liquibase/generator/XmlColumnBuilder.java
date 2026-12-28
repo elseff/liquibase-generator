@@ -35,8 +35,8 @@ public class XmlColumnBuilder {
         if (dataType.getComment() != null) {
             resultXmlBuilder.append(Templates.FIXME_COMMENT_XML_TEMPLATE.replace("{comment}", dataType.getComment()));
         }
-        CsvColumnType columnType = defineColumnType(csvColumnName, csvDataType);
-        boolean nullable = defineNullable(csvNotNull);
+        CsvColumnType columnType = this.defineColumnType(csvColumnName, csvDataType);
+        boolean nullable = this.defineNullable(csvNotNull);
         if (CsvColumnType.PK.equals(columnType)) {
             resultXmlBuilder.append(Templates.PRIMARY_KEY_XML_COLUMN_TEMPLATE);
         } else {
